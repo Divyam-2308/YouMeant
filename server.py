@@ -3,6 +3,7 @@
 Install: pip install "mcp>=2"
 Run:     python server.py   (an AI app starts this for you, over MCP stdio)
 """
+import base64
 import json
 import os
 import secrets
@@ -15,9 +16,11 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from mcp.server import MCPServer
-from mcp.server.mcpserver import AcceptedElicitation, Context, Elicit, ElicitationResult, Resolve
+from mcp.server.mcpserver import AcceptedElicitation, Context, Elicit, ElicitationResult, Image, Resolve
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field, create_model
+
+import shots
 
 HERE = Path(__file__).parent
 TASTE = Path(os.environ.get("YOUMEANT_HOME", Path.home() / ".youmeant")) / "taste.json"
@@ -27,20 +30,33 @@ STEPS = """How to help this user. They do not know expert words, so never ask th
 Change nothing before they answer. If their request is already clear, do not ask: do the work.
 1. Look at the real work. Match their plain words to two or three different words in this pack.
    Use 'taste' to choose better guesses: it shows what the same plain words meant before.
+   Make the guesses different in kind. One must be about using the page, not its look: a wrong order,
+   something hard to find or something missing. Name the page or tab, because the problem can be in another one.
 2. Call ask_meaning with those guesses. Follow the instruction that it returns.
 If they are not sure, let them pick by eye:
-3. Make one complete HTML preview for each word, from the user's real work. Change only that one idea in each.
-   Add the current version as a choice with no word. Previews are 1280x800, with inline CSS and no scripts.
-   For video, show the key scene and use CSS animation for the movement.
-4. Call show_choices. Do not tell the user what you changed, because that spoils the test. Ask them to pick in the browser.
-5. Call get_choice. If it says 'waiting', call it again, or ask the user to tell you when they have picked.
-6. Follow the returned instruction and the user's own words in the real work. Then use the new word once, in a simple sentence.
-   If they picked none, use their words to make new choices."""
+3. Make 1 to 3 better versions and call make_choices. Lead each one with a different word, but finish it:
+   it must be a version that you would be proud to deliver, not a rough test of one idea.
+   Keep what already looks good. Do not only remove things. Never make a page plainer just to make it different.
+   If the page is running, give its address and write CSS only. YouMeant puts your CSS on the real page.
+   Do not draw a real page again by hand: the copy always looks worse. Use html only when there is no page to open
+   (video, new work, or a page behind a sign-in). Then add the current version as a choice with no word.
+   HTML previews are 1280x800, with inline CSS and no scripts. For video, use CSS animation for the movement.
+4. Look at the pictures that make_choices returns. Be strict: compare each version with the current one.
+   Fix or drop every version that is broken or not clearly better, and call make_choices again.
+   If none is clearly better, do not call show_choices. Tell the user that the page already looks good,
+   and ask what they were trying to do there when it felt wrong.
+5. Call show_choices with the id. Ask the user to pick in the browser.
+6. Call get_choice. If it says 'waiting', call it again, or ask the user to tell you when they have picked.
+7. Follow the returned instruction and the user's own words in the real work. Then use the new word once, in a simple sentence.
+   If they picked none, or the current version, do not make more of the same. Their problem is probably not the look."""
 
 
 class Choice(BaseModel):
-    html: str = Field(min_length=1, description="A complete HTML document. Inline CSS only. Scripts do not run.")
+    css: str | None = Field(None, description="With a page address: the CSS to add to the real page")
+    html: str | None = Field(None, description="Without a page address: a complete HTML document. Inline CSS only. Scripts do not run.")
     word: str | None = Field(None, description="The word from the pack that this choice shows. Leave out for the current version.")
+    benefit: str | None = Field(None, max_length=90, description=(
+        "What gets better for the user, in plain words, without expert words. Example: 'You see your next jobs first.'"))
     instruction: str | None = Field(None, description="The exact change to make in the real work if the user picks this")
 
 
@@ -61,16 +77,19 @@ SOMETHING_ELSE = "Something else"
 
 
 class Round:
-    def __init__(self, field: str, question: str, choices: list[Choice]):
-        self.field, self.question, self.choices = field, question, choices
+    def __init__(self, field: str, choices: list[Choice], pictures: list[bytes] | None):
+        self.field, self.question, self.choices, self.pictures = field, "", choices, pictures
         self.answer: dict | None = None
         self.done = threading.Event()
 
     def page(self) -> bytes:
         numbers = iter(range(1, len(self.choices) + 1))
+        previews = ([{"picture": "data:image/png;base64," + base64.b64encode(p).decode()} for p in self.pictures]
+                    if self.pictures else [{"html": c.html} for c in self.choices])
         data = {
             "question": self.question,
-            "choices": [{"label": str(next(numbers)) if c.word else "Now", "html": c.html} for c in self.choices],
+            "choices": [{"label": str(next(numbers)) if c.word else "Now", "benefit": c.benefit if c.word else "The page as it is now.", **p}
+                        for c, p in zip(self.choices, previews)],
         }
         # "<" is escaped so that a preview cannot close the script tag.
         text = json.dumps(data).replace("<", "\\u003c")
@@ -88,11 +107,11 @@ class Round:
         })
         word = find_word(self.field, chosen.word) if chosen and chosen.word else None
         if chosen is None:
-            result = "The user picked none of the choices. Make new ones from their words."
+            result = "The user picked none of the versions. Their words say what matters. Do not make more of the same."
         elif word is None:
             result = "The user prefers the current version. " + (
                 "Change only what their words ask for." if said else
-                "Change nothing yet. Ask what they like about it and what still feels off, in plain words.")
+                "Change nothing yet. Ask what they were trying to do on the page when it felt wrong.")
         else:
             result = chosen.instruction
         self.answer = {"instruction": result, "user_said": said, "word": word}
@@ -227,11 +246,11 @@ def ask_meaning(field: str, said: str, guesses: list[Guess],
             "status": "ask_in_chat",
             "question": "\n".join(["Are you trying to say one of these?", *(f"{n}. {line}" for n, line in enumerate(lines, 1))]),
             "instruction": "Show this question to the user and wait. Then follow the instruction of the guess that they choose. "
-                           "If they are not sure, make previews and call show_choices.",
+                           "If they are not sure, call make_choices.",
         }
     meaning, more = answer.data.meaning, answer.data.more.strip()
     if meaning == NOT_SURE:
-        return {"status": "not_sure", "user_said": more, "instruction": "Make a preview for each guess and call show_choices."}
+        return {"status": "not_sure", "user_said": more, "instruction": "Follow the steps for a user who is not sure: call make_choices."}
     guess = next((g for g in guesses if g.label == meaning), None)
     with LOCK:
         save_pick({
@@ -249,24 +268,58 @@ def ask_meaning(field: str, said: str, guesses: list[Guess],
 
 
 @mcp.tool()
-def show_choices(field: str, question: str, choices: list[Choice]) -> dict:
-    """Show 2 to 4 previews in the user's browser, so they can pick one by eye.
-    question: one plain sentence, such as 'Which one looks best to you?'. Do not name the changes in it.
-    Returns the id for get_choice."""
+def make_choices(field: str, choices: list[Choice], page: str | None = None) -> list[str | Image]:
+    """Make better versions of the user's work and look at them yourself, before the user sees them.
+    page: the address of the running page, such as http://localhost:3000/leads. Give css for each choice. The current version is added for you.
+    Without a page: give html for each choice, and the current version as a choice with no word.
+    Returns an id and one picture of each version. Call show_choices only when each version is clearly better than the current one."""
     names = [c.word for c in choices]
     check_words(field, [n for n in names if n])
-    if not 2 <= len(choices) <= 4:
-        raise ToolError("Give 2 to 4 choices.")
     if len(set(names)) != len(names):
         raise ToolError("Each choice must show a different word. Only one choice can be the current version.")
-    if any(c.word and not c.instruction for c in choices):
-        raise ToolError("Each choice with a word needs an instruction.")
+    if any(c.word and not (c.instruction and c.benefit) for c in choices):
+        raise ToolError("Each choice with a word needs a benefit and an instruction.")
+    pictures = None
+    if page:
+        if not 1 <= len(choices) <= 3 or not all(c.word and c.css for c in choices):
+            raise ToolError("With a page, give 1 to 3 choices, each with a word and css. The current version is added for you.")
+        if any("</" in c.css for c in choices):
+            raise ToolError("Give plain CSS, without HTML tags.")
+        try:
+            pictures = shots.take(page, ["", *(c.css for c in choices)])
+        except shots.NoPicture as e:
+            raise ToolError(f"{e} If you cannot fix this, leave out page and give html.") from None
+        choices = [Choice(), *choices]
+        if len(set(pictures)) != len(pictures):
+            raise ToolError("Two of the pictures are the same, so some CSS changed nothing. Check the selectors.")
+        seen = pictures
+    elif not 2 <= len(choices) <= 4 or not all(c.html for c in choices):
+        raise ToolError("Without a page, give 2 to 4 choices, each with html.")
+    else:
+        try:
+            seen = shots.draw([c.html for c in choices])
+        except shots.NoPicture:
+            seen = []  # the user can still see the versions in their own browser
     key = secrets.token_urlsafe(16)
-    ROUNDS[key] = Round(field, question, choices)
+    ROUNDS[key] = Round(field, choices, pictures)
+    result: list[str | Image] = [
+        f"id: {key}\nCompare each version with the current one. Show them only if each is clearly better. "
+        "If the pictures do not show the user's real page, such as a sign-in or an empty page, leave out page and give html."]
+    for c, picture in zip(choices, seen):
+        result += [c.word or "current version", Image(data=picture, format="png")]
+    return result
+
+
+@mcp.tool()
+def show_choices(id: str, question: str) -> dict:
+    """Show the versions from make_choices in the user's browser, so they can pick one by eye.
+    question: one plain sentence, such as 'Which one would you like to use every day?'."""
+    if id not in ROUNDS:
+        raise ToolError("Unknown id. Call make_choices first.")
+    ROUNDS[id].question = question
     with LOCK:
-        link = f"{web_address()}/{key}"
-    opened = webbrowser.open(link)
-    return {"id": key, "link": link, "opened_in_browser": opened}
+        link = f"{web_address()}/{id}"
+    return {"id": id, "link": link, "opened_in_browser": webbrowser.open(link)}
 
 
 @mcp.tool()
@@ -274,7 +327,7 @@ def get_choice(id: str) -> dict:
     """Get the user's pick, their own words and the exact instruction to follow.
     Waits up to 45 seconds. If the status is 'waiting', call it again."""
     if id not in ROUNDS:
-        raise ToolError("Unknown id. Call show_choices again.")
+        raise ToolError("Unknown id. Call make_choices again.")
     done = ROUNDS[id].done.wait(45)
     return {"status": "picked", **ROUNDS[id].answer} if done else {"status": "waiting"}
 

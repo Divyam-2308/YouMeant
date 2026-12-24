@@ -1,8 +1,10 @@
 import json
 import shlex
 import sys
+import threading
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from mcp import Client, StdioServerParameters
@@ -10,17 +12,24 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ElicitResult
 
 import server
+import shots
 from server import Choice
 
 NOW = Choice(html="<p>now</p>")
-A = Choice(html="<p>a</p></script><script>alert(1)</script>", word="padding", instruction="Set padding to 24px.")
-B = Choice(html="<p>b</p>", word="alignment", instruction="Align to the left.")
+A = Choice(html="<p>a</p></script><script>alert(1)</script>", word="padding", benefit="Easier to read.", instruction="Set padding to 24px.")
+B = Choice(html="<p>b</p>", word="alignment", benefit="Tidier.", instruction="Align to the left.")
 
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "TASTE", tmp_path / "home" / "taste.json")
     monkeypatch.setattr(server.webbrowser, "open", lambda link: True)
+    monkeypatch.setattr(server.shots, "draw", lambda documents: [b"png"] * len(documents))
+
+
+def show(choices, field="web"):
+    text = server.make_choices(field, choices)[0]
+    return server.show_choices(text.split()[1], "Which one?")
 
 
 def post(link, body):
@@ -38,10 +47,10 @@ def test_every_pack_word_is_complete_and_unique():
 
 
 def test_pick_teaches_the_word_and_is_remembered():
-    shown = server.show_choices("web", "Which one?", [NOW, A, B])
+    shown = show([NOW, A, B])
     page = urllib.request.urlopen(shown["link"]).read().decode()
     assert "padding" not in page.split("const data = ")[1].split("\n")[0]  # the page must not spoil the test
-    assert "</script><script>alert" not in page
+    assert "</script><script>alert" not in page and "Easier to read." in page
 
     assert post(shown["link"], {"pick": 1, "said": " nicer "})["word"] == "padding"
     answer = server.get_choice(shown["id"])
@@ -57,7 +66,7 @@ def test_pick_teaches_the_word_and_is_remembered():
 
 @pytest.mark.parametrize("pick, text", [(None, "picked none"), (0, "current version")])
 def test_none_and_now_teach_no_word(pick, text):
-    shown = server.show_choices("web", "Which one?", [NOW, A, B])
+    shown = show([NOW, A, B])
     assert post(shown["link"], {"pick": pick, "said": "all too dark"}) is None
     answer = server.get_choice(shown["id"])
     assert text in answer["instruction"] and answer["user_said"] == "all too dark"
@@ -66,14 +75,14 @@ def test_none_and_now_teach_no_word(pick, text):
 
 
 def test_now_without_words_makes_the_ai_ask():
-    shown = server.show_choices("web", "Which one?", [NOW, A])
+    shown = show([NOW, A])
     post(shown["link"], {"pick": 0, "said": ""})
     assert "Change nothing yet" in server.get_choice(shown["id"])["instruction"]
 
 
 @pytest.mark.parametrize("body", [{"pick": 9, "said": ""}, {"pick": -1, "said": ""}, {"pick": True, "said": ""}, {"pick": 1}, []])
 def test_bad_answers_are_refused_and_not_saved(body):
-    shown = server.show_choices("web", "Which one?", [NOW, A])
+    shown = show([NOW, A])
     with pytest.raises(urllib.error.HTTPError, match="400"):
         post(shown["link"], body)
     assert server.load_picks() == []
@@ -83,12 +92,78 @@ def test_bad_answers_are_refused_and_not_saved(body):
     ("cooking", [NOW, A], "No word pack"),
     ("web", [A], "2 to 4"),
     ("web", [A, A], "different word"),
-    ("web", [NOW, Choice(html="x", word="pacing", instruction="y")], "Not in the 'web' pack: pacing"),
-    ("web", [NOW, Choice(html="x", word="padding")], "needs an instruction"),
+    ("web", [NOW, Choice(html="x", word="pacing", benefit="z", instruction="y")], "Not in the 'web' pack: pacing"),
+    ("web", [NOW, Choice(html="x", word="padding", instruction="y")], "needs a benefit"),
+    ("web", [NOW, Choice(css="x", word="padding", benefit="z", instruction="y")], "each with html"),
 ])
 def test_wrong_choices_get_a_clear_error(field, choices, text):
     with pytest.raises(ToolError, match=text):
-        server.show_choices(field, "Which one?", choices)
+        server.make_choices(field, choices)
+
+
+STYLE = dict(word="padding", benefit="Easier to read.", instruction="Set padding to 24px.")
+
+
+@pytest.fixture
+def real_page(monkeypatch):
+    """A page whose text comes from a script. It also counts how often its script calls home."""
+    calls = []
+
+    class Page(BaseHTTPRequestHandler):
+        def do_GET(self):
+            calls.append(self.path)
+            body = b"<html><head><title>t</title></head><body><script>document.body.append('made by a script'); fetch('/called')</script></body></html>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{httpd.server_port}/", calls
+    httpd.shutdown()
+
+
+def test_real_page_is_shown_with_the_new_style_and_without_its_scripts(real_page, monkeypatch):
+    page, calls = real_page
+    drawn = []
+    monkeypatch.setattr(server.shots, "draw", lambda documents: drawn.extend(documents) or [b"now", b"new"])
+    result = server.make_choices("web", [Choice(css="body{color:red}", **STYLE)], page)
+    assert "made by a script" in drawn[0] and "body{color:red}" not in drawn[0] and "body{color:red}" in drawn[1]
+    assert f'<base href="{page}">' in drawn[1]
+    assert [r for r in result[1:] if isinstance(r, str)] == ["current version", "padding"]
+    shown = server.show_choices(result[0].split()[1], "Which one?")
+    html = urllib.request.urlopen(shown["link"]).read().decode()
+    assert "data:image/png;base64," in html and '"label": "Now"' in html
+    assert post(shown["link"], {"pick": 1, "said": ""})["word"] == "padding"
+
+
+def test_real_pictures_differ_and_scripts_stay_off(real_page, monkeypatch):
+    page, calls = real_page
+    monkeypatch.undo()  # use the real browser, in the background
+    now, red = shots.take(page, ["", "body{background:red}"])
+    assert now.startswith(b"\x89PNG") and red.startswith(b"\x89PNG") and now != red
+    assert calls.count("/called") == 1  # only the first visit runs the script, the copies do not
+
+
+@pytest.mark.parametrize("page, css, text", [
+    ("http://127.0.0.1:9/", "a{}", "did not open"),
+    ("file:///C:/secret.html", "a{}", "must start with http"),
+    ("http://127.0.0.1:9/", "</style><script>", "without HTML tags"),
+    ("http://127.0.0.1:9/", None, "with a word and css"),
+])
+def test_wrong_page_gets_a_clear_error(page, css, text):
+    with pytest.raises(ToolError, match=text):
+        server.make_choices("web", [Choice(css=css, **STYLE)], page)
+
+
+def test_css_that_changes_nothing_is_refused(monkeypatch):
+    monkeypatch.setattr(server.shots, "take", lambda page, styles: [b"same"] * len(styles))
+    with pytest.raises(ToolError, match="changed nothing"):
+        server.make_choices("web", [Choice(css=".wrong{}", **STYLE)], "http://localhost/")
 
 
 GUESSES = [
@@ -131,7 +206,7 @@ async def test_right_guess_gives_the_instruction_and_is_remembered(mode):
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("answer, status, text, saved", [
-    (accept(server.NOT_SURE), "not_sure", "show_choices", 0),
+    (accept(server.NOT_SURE), "not_sure", "make_choices", 0),
     (accept(server.SOMETHING_ELSE, "the colors"), "something_else", "new guesses", 1),
     (accept(server.SOMETHING_ELSE), "something_else", "Change nothing", 1),
     (ElicitResult(action="decline"), "closed", "Change nothing", 0),
@@ -167,14 +242,17 @@ async def test_works_over_mcp_like_a_real_ai_app(tmp_path):
     fake.write_text("import pathlib, sys\npathlib.Path(__file__).with_name('opened.txt').write_text(sys.argv[1])")
     params = StdioServerParameters(command=sys.executable, args=[server.__file__],
                                    env={"YOUMEANT_HOME": str(tmp_path), "BROWSER": shlex.join([sys.executable, str(fake)]) + " %s"})
-    choices = [{"html": "<p>now</p>"}, {"html": "<p>x</p>", "word": "easing", "instruction": "Use ease-out."}]
+    choices = [{"html": "<p>now</p>"}, {"html": "<p>x</p>", "word": "easing", "benefit": "Feels natural.", "instruction": "Use ease-out."}]
     async with Client(params) as ai:
-        assert {t.name for t in (await ai.list_tools()).tools} == {"get_words", "ask_meaning", "show_choices", "get_choice", "my_words"}
+        assert {t.name for t in (await ai.list_tools()).tools} == {"get_words", "ask_meaning", "make_choices", "show_choices", "get_choice", "my_words"}
 
-        wrong = await ai.call_tool("show_choices", {"field": "web", "question": "Which one?", "choices": choices})
+        wrong = await ai.call_tool("make_choices", {"field": "web", "choices": choices})
         assert wrong.is_error and "Not in the 'web' pack: easing" in wrong.content[0].text  # the AI can correct itself
 
-        result = await ai.call_tool("show_choices", {"field": "video", "question": "Which one?", "choices": choices})
+        made = await ai.call_tool("make_choices", {"field": "video", "choices": choices})
+        assert [c.type for c in made.content] == ["text", "text", "image", "text", "image"]  # the AI can check its own work
+        key = made.content[0].text.split()[1]
+        result = await ai.call_tool("show_choices", {"id": key, "question": "Which one?"})
         shown = json.loads(result.content[0].text)
         assert (tmp_path / "opened.txt").read_text() == shown["link"]  # the real browser stayed closed
         post(shown["link"], {"pick": 1, "said": ""})
