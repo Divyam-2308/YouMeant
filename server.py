@@ -1,10 +1,11 @@
-"""YouMeant: say it in plain words, pick by eye, learn the expert word.
+"""YouMeant: turn a vague prompt into a clear one, and learn the expert words.
 
 Install: pip install "mcp>=2"
 Run:     python server.py   (an AI app starts this for you, over MCP stdio)
 """
 import json
 import os
+import re
 import secrets
 import threading
 import webbrowser
@@ -24,84 +25,93 @@ TASTE = Path(os.environ.get("YOUMEANT_HOME", Path.home() / ".youmeant")) / "tast
 PACKS = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted((HERE / "words").glob("*.json"))}
 
 STEPS = """How to help this user. They do not know expert words, so never ask them to use one.
-Change nothing before they answer. If their request is already clear, do not ask: do the work.
-1. Look at the real work. Match their plain words to two or three different words in this pack.
-   Use 'taste' to choose better guesses: it shows what the same plain words meant before.
-2. Call ask_meaning with those guesses. Follow the instruction that it returns.
-If they are not sure, let them pick by eye:
-3. Make one complete HTML preview for each word, from the user's real work. Change only that one idea in each.
-   Add the current version as a choice with no word. Previews are 1280x800, with inline CSS and no scripts.
-   For video, show the key scene and use CSS animation for the movement.
-4. Call show_choices. Do not tell the user what you changed, because that spoils the test. Ask them to pick in the browser.
-5. Call get_choice. If it says 'waiting', call it again, or ask the user to tell you when they have picked.
-6. Follow the returned instruction and the user's own words in the real work. Then use the new word once, in a simple sentence.
-   If they picked none, use their words to make new choices."""
+Your job is to make their prompt clear, not to improve the design. Change nothing in the work before get_prompt says 'approved'.
+If their request already names the place and the exact change, or they want no questions, do not ask: do the work.
+1. Look at the real work first. Do not ask about things that you can see there.
+2. Call ask_meaning with 1 to 3 short questions in plain words. Put the most likely answer first.
+   Use 'earlier' for better answers: it shows which expert words the user's own words led to before.
+   A result feels wrong: ask for the place, the problem and what must stay the same.
+   One problem answer must be about using the page, such as a wrong order or something missing.
+   New work: ask what people must be able to do there, and what happens when something goes wrong.
+3. Follow the instruction that ask_meaning returns. Then write the better prompt, as the user would say it to an AI:
+   - the place, the exact change in expert words, and what must stay the same
+   - after each expert word, plain words that say what the user will see
+   - only things that the user said or chose, or that you saw in the work
+   - a line that starts with 'I assume' for each thing that you had to assume
+   - 1,000 characters or fewer
+4. Call show_prompt. Ask the user to read the prompt in the browser. If it did not open, give them the link.
+5. Call get_prompt. If it says 'waiting', call it again, or ask the user to tell you when they are done.
+6. Follow the returned instruction."""
+
+NOT_SURE = "I am not sure"
+NONE = "None of these"
+MAX_BETTER = 1000
+MAX_EDITED = 4000
 
 
-class Choice(BaseModel):
-    html: str = Field(min_length=1, description="A complete HTML document. Inline CSS only. Scripts do not run.")
-    word: str | None = Field(None, description="The word from the pack that this choice shows. Leave out for the current version.")
-    instruction: str | None = Field(None, description="The exact change to make in the real work if the user picks this")
-
-
-class Guess(BaseModel):
-    word: str = Field(description="The word from the pack that you think the user means")
-    question: str = Field(min_length=1, max_length=120, description=(
-        "A short, plain question that names the place, without expert words. "
-        "Example: 'Is the space inside the lead cards too small?'"))
-    instruction: str = Field(min_length=1, description="The exact change to make in the real work if this guess is right")
+class Answer(BaseModel):
+    text: str = Field(min_length=1, max_length=120, description=(
+        "One possible answer in plain words, without expert words. Example: 'The text is too close to the edge of its box'"))
+    word: str | None = Field(None, description="The word from the pack for this answer, if there is one")
 
     @property
     def label(self) -> str:
-        return f"{self.question} ({self.word})"
+        return f"{self.text} ({self.word})" if self.word else self.text
 
 
-NOT_SURE = "I am not sure. Show me pictures."
-SOMETHING_ELSE = "Something else"
+class Question(BaseModel):
+    question: str = Field(min_length=1, max_length=120, description="A short question in plain words. Example: 'What is wrong with the lead cards?'")
+    topic: str = Field(min_length=1, max_length=80, description=(
+        "What the question is about. It must fit after 'I am not sure about'. Example: 'the space in the lead cards'"))
+    answers: list[Answer] = Field(description="2 or 3 answers. 'I am not sure' and 'None of these' are added for you.")
+
+    @property
+    def labels(self) -> list[str]:
+        return [*(a.label for a in self.answers), NOT_SURE, NONE]
 
 
-class Round:
-    def __init__(self, field: str, question: str, choices: list[Choice]):
-        self.field, self.question, self.choices = field, question, choices
+class Review:
+    """One better prompt that waits for the user's approval."""
+
+    def __init__(self, field: str, said: str, better: str, words: list[str], missing: list[str]):
+        self.field, self.said, self.better, self.words, self.missing = field, said, better, words, missing
         self.answer: dict | None = None
         self.done = threading.Event()
 
     def page(self) -> bytes:
-        numbers = iter(range(1, len(self.choices) + 1))
-        data = {
-            "question": self.question,
-            "choices": [{"label": str(next(numbers)) if c.word else "Now", "html": c.html} for c in self.choices],
-        }
-        # "<" is escaped so that a preview cannot close the script tag.
+        data = {"said": self.said, "better": self.better, "missing": self.missing,
+                "words": [find_word(self.field, w) for w in self.words]}
+        # "<" is escaped so that a prompt cannot close the script tag.
         text = json.dumps(data).replace("<", "\\u003c")
         return (HERE / "page.html").read_text(encoding="utf-8").replace("/*DATA*/null", text).encode()
 
-    def pick(self, index: int | None, said: str) -> dict | None:
-        """Save the answer and return the word to teach, if there is one."""
-        chosen = None if index is None else self.choices[index]
-        save_pick({
+    def approve(self, prompt: str) -> None:
+        save_entry({
             "date": date.today().isoformat(),
             "field": self.field,
-            "picked": (chosen.word or "current version") if chosen else None,
-            "passed": [c.word for c in self.choices if c.word and c is not chosen],
-            "said": said,
+            "said": self.said,
+            "words": [w for w in self.words if mentions(prompt, w)],
         })
-        word = find_word(self.field, chosen.word) if chosen and chosen.word else None
-        if chosen is None:
-            result = "The user picked none of the choices. Make new ones from their words."
-        elif word is None:
-            result = "The user prefers the current version. " + (
-                "Change only what their words ask for." if said else
-                "Change nothing yet. Ask what they like about it and what still feels off, in plain words.")
-        else:
-            result = chosen.instruction
-        self.answer = {"instruction": result, "user_said": said, "word": word}
+        self.close({"status": "approved", "prompt": prompt, "instruction": (
+            "The user approved this prompt. Do what it says and nothing more.")})
+
+    def correct(self, said: str) -> None:
+        self.close({"status": "not_right", "user_said": said, "instruction": (
+            "Change nothing in the work. Write a new better prompt from the user's words and call show_prompt again. "
+            "If their words are still unclear, call ask_meaning first.")})
+
+    def close(self, answer: dict) -> None:
+        self.answer = answer
         self.done.set()
-        return word
 
 
-ROUNDS: dict[str, Round] = {}
+REVIEWS: dict[str, Review] = {}
 LOCK = threading.Lock()
+
+
+def mentions(text: str, word: str) -> bool:
+    """True if the text has the word, also as a plural or across two lines."""
+    return re.search(rf"\b{re.escape(word)}s?\b", " ".join(text.split()), re.IGNORECASE) is not None
 
 
 def find_word(field: str, name: str) -> dict:
@@ -120,14 +130,14 @@ def check_words(field: str, names: list[str]) -> None:
         raise ToolError(f"Not in the '{field}' pack: {', '.join(unknown)}. Use: {', '.join(sorted(known))}")
 
 
-def load_picks() -> list[dict]:
+def load_entries() -> list[dict]:
     return json.loads(TASTE.read_text(encoding="utf-8")) if TASTE.exists() else []
 
 
-def save_pick(entry: dict) -> None:
+def save_entry(entry: dict) -> None:
     TASTE.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps([*load_picks(), entry], indent=2)
-    # Write to a second file first, so a crash cannot destroy the saved taste.
+    text = json.dumps([*load_entries(), entry], indent=2)
+    # Write to a second file first, so a crash cannot destroy the saved words.
     part = TASTE.with_suffix(".part")
     part.write_text(text, encoding="utf-8")
     part.replace(TASTE)
@@ -143,30 +153,31 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def round(self) -> Round | None:
-        found = ROUNDS.get(self.path.strip("/"))
+    def review(self) -> Review | None:
+        found = REVIEWS.get(self.path.strip("/"))
         if found and not found.done.is_set():
             return found
-        self.reply(404, b"<title>Closed</title><h1>This page is closed.</h1><p>Go back to your AI to see new choices.</p>")
+        self.reply(404, b"<title>Closed</title><h1>This page is closed.</h1><p>Go back to your AI.</p>")
         return None
 
     def do_GET(self) -> None:
-        if found := self.round():
+        if found := self.review():
             self.reply(200, found.page())
 
     def do_POST(self) -> None:
         with LOCK:
-            if not (found := self.round()):
+            if not (found := self.review()):
                 return
             try:
                 body = json.loads(self.rfile.read(min(int(self.headers["Content-Length"]), 20_000)))
-                index, said = body["pick"], str(body["said"])[:2000].strip()
-                if index is not None and not (type(index) is int and 0 <= index < len(found.choices)):
-                    raise ValueError("no such choice")
-            except (ValueError, KeyError, TypeError):
+                [(kind, text)] = body.items()
+                text = text.strip()
+                if kind not in ("prompt", "correction") or not 0 < len(text) <= MAX_EDITED:
+                    raise ValueError("not a prompt or a correction")
+            except (ValueError, TypeError, AttributeError):
                 return self.reply(400, b"Bad answer")
-            word = found.pick(index, said)
-        self.reply(200, json.dumps(word).encode(), "application/json")
+            found.approve(text) if kind == "prompt" else found.correct(text)
+        self.reply(200, b"{}", "application/json")
 
     def log_message(self, *args) -> None:
         pass
@@ -181,108 +192,119 @@ def web_address() -> str:
 
 
 mcp = MCPServer("youmeant", instructions=(
-    "Use youmeant when the user feels that a result is wrong but cannot name the problem, "
-    "for example 'it looks messy', 'too much', 'boring' or 'make it better'. Start with get_words, and change nothing before the user answers."))
+    "Use youmeant to turn a vague prompt into a clear one before you do the work. Use it in two cases. "
+    "1. The user feels that a result is wrong but cannot name the problem, for example 'it looks messy', 'boring' or 'make it better'. "
+    "2. The user asks for new work without the important details, for example 'build me a sign-in page'. "
+    "Do not use it if the request already names the place and the exact change, or if the user wants no questions. "
+    "Start with get_words, and change nothing before the user approves the better prompt."))
 
 
 @mcp.tool()
 def get_words(field: str) -> dict:
-    """Start here when the user cannot name what is wrong with a web page or a video.
-    Returns the expert words of the field, the user's taste from earlier picks, and the steps to follow.
+    """Start here when the user's request for a web page or a video is vague.
+    Returns the steps to follow, the expert words of the field, and what the user's own words meant earlier.
     field: 'web' or 'video'."""
     words = pack(field)
-    picks = [p for p in load_picks() if p["field"] == field]
-    return {"steps": STEPS, "words": words, "taste": picks[-20:]}
+    return {"steps": STEPS, "words": words, "earlier": [e for e in load_entries() if e["field"] == field][-20:]}
 
 
-def ask_user(field: str, said: str, guesses: list[Guess], ctx: Context) -> Elicit[BaseModel] | None:
-    """Build the question. Return None if the AI app cannot show a form."""
-    check_words(field, [g.word for g in guesses])
-    if not 2 <= len(guesses) <= 3 or len({g.word for g in guesses}) != len(guesses):
-        raise ToolError("Give 2 or 3 guesses, each with a different word.")
+def ask_user(field: str, said: str, questions: list[Question], ctx: Context) -> Elicit[BaseModel] | None:
+    """Build the form. Return None if the AI app cannot show a form."""
+    words = [a.word for q in questions for a in q.answers if a.word]
+    check_words(field, words)
+    if not 1 <= len(questions) <= 3:
+        raise ToolError("Give 1 to 3 questions.")
+    if any(not 2 <= len(q.answers) <= 3 or len(set(q.labels)) != len(q.labels) for q in questions):
+        raise ToolError("Give each question 2 or 3 different answers.")
+    if not words:
+        raise ToolError("At least one answer needs a word from the pack, so the user can learn it.")
     forms = ctx.client_capabilities and ctx.client_capabilities.elicitation
     if not forms or (forms.url and not forms.form):
         return None
-    answers = (*(g.label for g in guesses), NOT_SURE, SOMETHING_ELSE)
     form = create_model(
         "Meaning",
-        meaning=(Literal[answers], Field(title="What do you mean?")),
+        **{f"answer_{n}": (Literal[tuple(q.labels)], Field(title=q.question)) for n, q in enumerate(questions, 1)},
         more=(str, Field("", title="Anything to add? Use your own words.", max_length=2000)))
-    return Elicit(f'You said: "{said}". Are you trying to say one of these?', form)
+    return Elicit(f'You wrote: "{said}". What do you mean?', form)
 
 
 @mcp.tool()
-def ask_meaning(field: str, said: str, guesses: list[Guess],
+def ask_meaning(field: str, said: str, questions: list[Question],
                 answer: Annotated[ElicitationResult[BaseModel], Resolve(ask_user)]) -> dict:
-    """Ask the user "Are you trying to say one of these?" before you change anything.
-    said: the user's own words. guesses: 2 or 3 different problems that they could mean, the most likely one first.
-    Returns the instruction to follow."""
+    """Ask the user 1 to 3 short questions to find what they mean, before you change anything.
+    said: the user's first prompt, in their own words.
+    Returns the answers and what to do next."""
     if not isinstance(answer, AcceptedElicitation):
         return {"status": "closed", "instruction": (
-            "The user closed the question. Change nothing. Ask in the chat what they want. "
-            "If you list the guesses, keep each expert word in parentheses, so the user learns it.")}
+            "The user closed the questions. Change nothing. Ask in the chat what they want. "
+            "If you list problems, keep each expert word in parentheses, so the user learns it. "
+            "When they answer, write the better prompt and call show_prompt, unless they want no questions.")}
+    write = "Change nothing in the work yet. Write the better prompt from the answers and call show_prompt."
     if answer.data is None:
-        lines = [*(g.label for g in guesses), NOT_SURE, SOMETHING_ELSE]
-        return {
-            "status": "ask_in_chat",
-            "question": "\n".join(["Are you trying to say one of these?", *(f"{n}. {line}" for n, line in enumerate(lines, 1))]),
-            "instruction": "Show this question to the user and wait. Then follow the instruction of the guess that they choose. "
-                           "If they are not sure, make previews and call show_choices.",
-        }
-    meaning, more = answer.data.meaning, answer.data.more.strip()
-    if meaning == NOT_SURE:
-        return {"status": "not_sure", "user_said": more, "instruction": "Make a preview for each guess and call show_choices."}
-    guess = next((g for g in guesses if g.label == meaning), None)
-    with LOCK:
-        save_pick({
-            "date": date.today().isoformat(),
-            "field": field,
-            "picked": guess.word if guess else None,
-            "passed": [g.word for g in guesses if g is not guess],
-            "said": f"{said} / {more}" if more else said,
-        })
-    if guess is None:
-        return {"status": "something_else", "user_said": more, "instruction": (
-            "Make new guesses from the user's words and call ask_meaning again." if more else
-            "Change nothing. Ask one plain question: which part of the work feels wrong?")}
-    return {"status": "answered", "instruction": guess.instruction, "user_said": more, "word": find_word(field, guess.word)}
+        lines = [line for n, q in enumerate(questions, 1)
+                 for line in (f"{n}. {q.question}", *(f"   {letter}) {label}" for letter, label in zip("abcde", q.labels)))]
+        return {"status": "ask_in_chat", "questions": "\n".join(lines), "instruction": (
+            f"Show these questions to the user and wait for the answers. {write} "
+            f"For each '{NOT_SURE}', add this line to it: 'I am not sure about [topic]. Give me two options before you change it.'")}
+    picked = [getattr(answer.data, f"answer_{n}") for n in range(1, len(questions) + 1)]
+    more = answer.data.more.strip()
+    if not more and set(picked) == {NOT_SURE}:
+        return {"status": "not_sure", "instruction": (
+            "Change nothing. Call ask_meaning one more time with easier questions, and give an example in each answer. "
+            "If this was already the easier round, do not ask again. Write the better prompt from what you know, "
+            "say in it what the user is not sure about, ask for two options, and call show_prompt.")}
+    if not more and set(picked) <= {NOT_SURE, NONE}:
+        return {"status": "none", "instruction": (
+            "Change nothing. Ask one plain question in the chat: 'What did you try to do when it felt wrong?' "
+            "For new work, ask: 'What must people be able to do there?'")}
+    return {
+        "status": "answered",
+        "answers": [{"question": q.question, "answer": p} for q, p in zip(questions, picked)],
+        "user_said": more,
+        "add_to_prompt": [f"I am not sure about {q.topic}. Give me two options before you change it."
+                          for q, p in zip(questions, picked) if p == NOT_SURE],
+        "instruction": write + " The user's own words matter more than your answers. Put each line of add_to_prompt in it.",
+    }
 
 
 @mcp.tool()
-def show_choices(field: str, question: str, choices: list[Choice]) -> dict:
-    """Show 2 to 4 previews in the user's browser, so they can pick one by eye.
-    question: one plain sentence, such as 'Which one looks best to you?'. Do not name the changes in it.
-    Returns the id for get_choice."""
-    names = [c.word for c in choices]
-    check_words(field, [n for n in names if n])
-    if not 2 <= len(choices) <= 4:
-        raise ToolError("Give 2 to 4 choices.")
-    if len(set(names)) != len(names):
-        raise ToolError("Each choice must show a different word. Only one choice can be the current version.")
-    if any(c.word and not c.instruction for c in choices):
-        raise ToolError("Each choice with a word needs an instruction.")
+def show_prompt(field: str, said: str, better: str, words: list[str], missing: list[str]) -> dict:
+    """Show the user their first prompt next to the better prompt in the browser, so they can edit and approve it.
+    said: the user's first prompt, exactly as they wrote it. better: the clear prompt, 1,000 characters or fewer.
+    words: the words from the pack that the better prompt uses. The page explains them.
+    missing: 1 to 3 short lines that name what the first prompt lacked, such as 'The place: the lead cards on the leads page'.
+    Describe the prompt and do not judge the user. Returns the id for get_prompt."""
+    check_words(field, words)
+    said, better, missing = said.strip(), better.strip(), [m.strip() for m in missing]
+    if not said or not better:
+        raise ToolError("Give the first prompt and the better prompt.")
+    if len(better) > MAX_BETTER:
+        raise ToolError(f"The better prompt has {len(better)} characters. Use {MAX_BETTER} or fewer.")
+    if unused := [w for w in words if not mentions(better, w)]:
+        raise ToolError(f"The better prompt does not contain: {', '.join(unused)}. Use each word in it, or leave the word out.")
+    if not 1 <= len(missing) <= 3 or not all(missing):
+        raise ToolError("Give 1 to 3 lines that say what the first prompt lacked.")
     key = secrets.token_urlsafe(16)
-    ROUNDS[key] = Round(field, question, choices)
+    REVIEWS[key] = Review(field, said, better, list(dict.fromkeys(words)), missing)
     with LOCK:
         link = f"{web_address()}/{key}"
-    opened = webbrowser.open(link)
-    return {"id": key, "link": link, "opened_in_browser": opened}
+    return {"id": key, "link": link, "opened_in_browser": webbrowser.open(link)}
 
 
 @mcp.tool()
-def get_choice(id: str) -> dict:
-    """Get the user's pick, their own words and the exact instruction to follow.
+def get_prompt(id: str) -> dict:
+    """Get the prompt that the user approved, with their edits, or their correction.
     Waits up to 45 seconds. If the status is 'waiting', call it again."""
-    if id not in ROUNDS:
-        raise ToolError("Unknown id. Call show_choices again.")
-    done = ROUNDS[id].done.wait(45)
-    return {"status": "picked", **ROUNDS[id].answer} if done else {"status": "waiting"}
+    if id not in REVIEWS:
+        raise ToolError("Unknown id. Call show_prompt again.")
+    return REVIEWS[id].answer if REVIEWS[id].done.wait(45) else {"status": "waiting"}
 
 
 @mcp.tool()
 def my_words() -> list[dict]:
     """List every expert word that the user has learned, with its meaning and the sentence to tell an AI."""
-    seen = dict.fromkeys((p["field"], p["picked"]) for p in load_picks() if p["picked"])
+    # Entries from versions 0.2 and 0.3 have one word in "picked".
+    seen = dict.fromkeys((e["field"], w) for e in load_entries() for w in e.get("words", [e.get("picked")]))
     return [{"field": f, **w} for f, name in seen for w in PACKS.get(f, []) if w["word"] == name]
 
 

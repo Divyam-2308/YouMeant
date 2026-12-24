@@ -3,143 +3,126 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pick by eye</title>
+<title>Is this what you mean?</title>
 <style>
 * { box-sizing: border-box; margin: 0; }
 body { background: #eceef1; color: #16181d; font: 17px/26px "Segoe UI", system-ui, sans-serif; }
-main { max-width: 1500px; margin: 0 auto; padding: 32px 24px 64px; }
+main { max-width: 1080px; margin: 0 auto; padding: 40px 24px 64px; }
 h1 { font-size: 30px; line-height: 38px; font-weight: 650; text-wrap: balance; }
+h2, label { display: block; font-size: 17px; line-height: 26px; font-weight: 600; }
 .hint { margin: 6px 0 24px; color: #565b66; }
+.both { display: grid; grid-template-columns: 2fr 3fr; gap: 24px; }
+.both > div { display: flex; flex-direction: column; gap: 8px; }
+#said, textarea { width: 100%; padding: 16px 18px; border-radius: 12px; font: inherit; overflow-wrap: anywhere; }
+#said { flex: 1; background: #dfe2e7; color: #3d424c; white-space: pre-wrap; }
+textarea { display: block; min-height: 78px; border: 1px solid #7d828d; background: #fff; color: inherit; resize: vertical; }
+#better { flex: 1 0 auto; min-height: 180px; border: 2px solid #1f4fd8; }
+.buttons { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 12px; }
 button { min-height: 44px; padding: 0 20px; border: 1px solid #7d828d; border-radius: 10px; background: #fff; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
 button:hover { border-color: #16181d; }
 button.main { border-color: #1f4fd8; background: #1f4fd8; color: #fff; }
 button.main:hover { background: #183fae; }
 :focus-visible { outline: 3px solid #16181d; outline-offset: 2px; }
-#grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 24px; }
-.card { padding: 12px; border-radius: 16px; background: #fff; }
-.view { position: relative; overflow: hidden; border: 1px solid #d5d8de; border-radius: 8px; background: #fff; }
-.view iframe { width: 1280px; height: 800px; border: 0; transform-origin: 0 0; }
-.foot { margin-top: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.foot h2 { margin-right: auto; font-size: 22px; }
-.foot button { padding: 0 13px; }
-.say { margin-top: 28px; display: grid; gap: 8px; max-width: 760px; }
-.say label { font-weight: 600; }
-textarea { width: 100%; padding: 12px 14px; border: 1px solid #7d828d; border-radius: 10px; font: inherit; }
-.say button { justify-self: start; }
-#error { margin-top: 16px; color: #a31616; font-weight: 600; }
-dialog { width: 100vw; height: 100vh; max-width: none; max-height: none; padding: 0; border: 0; background: #16181d; }
-dialog[open] { display: flex; flex-direction: column; }
-.bar { padding: 10px 16px; display: flex; align-items: center; gap: 10px; color: #fff; }
-.bar strong { margin-right: auto; font-size: 20px; }
-.bar button { color: #16181d; }
-.bar button.main { color: #fff; }
-#big { flex: 1; width: 100%; border: 0; background: #fff; }
-#learn { max-width: 720px; padding-top: 72px; }
-#learn .word { margin: 4px 0 12px; font-size: 52px; line-height: 60px; }
-#learn blockquote { margin: 8px 0 14px; padding: 18px 20px; border-radius: 12px; background: #fff; font-size: 20px; line-height: 30px; }
-#learn p + p { margin-top: 12px; }
-.next { margin-top: 36px; font-weight: 600; }
+#fix { margin-top: 20px; display: grid; gap: 10px; max-width: 760px; }
+#fix button { justify-self: start; }
+#error { margin-top: 12px; color: #a31616; font-weight: 600; }
+.learn { margin-top: 36px; }
+.learn h2 { font-size: 21px; line-height: 28px; margin-bottom: 10px; }
+#missing { padding-left: 22px; }
+#missing li + li { margin-top: 4px; }
+#words { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.word { padding: 18px 20px; border-radius: 12px; background: #fff; }
+.word h3 { font-size: 21px; line-height: 28px; }
+.word .next { margin-top: 12px; color: #565b66; }
+[hidden] { display: none !important; }
+#done { padding-top: 96px; text-align: center; }
+@media (max-width: 720px) { .both { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
-<main id="choose">
-  <h1 id="question"></h1>
-  <p class="hint">Trust your first feeling. You learn what changed after you pick.</p>
-  <div id="grid"></div>
-  <div class="say">
-    <label for="said">Anything you like or don't like? Use your own words.</label>
-    <textarea id="said" rows="2" maxlength="2000" placeholder="Example: I like this one, but keep the yellow from Now"></textarea>
-    <button id="none">None of these</button>
+<main id="review">
+  <h1>Is this what you mean?</h1>
+  <p class="hint">Your AI waits for your answer. You can change the text in the blue box.</p>
+  <div class="both">
+    <div><h2>You wrote</h2><p id="said"></p></div>
+    <div><label for="better">A clearer way to say it</label><textarea id="better" maxlength="4000"></textarea></div>
+  </div>
+  <div class="buttons">
+    <button class="main" id="use">Use this prompt</button>
+    <button id="copy">Copy</button>
+    <button id="wrong" aria-expanded="false" aria-controls="fix">This is not what I mean</button>
+  </div>
+  <div id="fix" hidden>
+    <label for="correction">What did you mean? Use your own words.</label>
+    <textarea id="correction" maxlength="4000"></textarea>
+    <button class="main" id="send">Send to my AI</button>
   </div>
   <p id="error" role="alert"></p>
+  <section class="learn"><h2>What your prompt lacked</h2><ul id="missing"></ul></section>
+  <section class="learn" id="new"><h2>New words for you</h2><div id="words"></div></section>
 </main>
-<main id="learn" hidden tabindex="-1"></main>
-<dialog id="dialog" aria-label="Full size">
-  <div class="bar"><strong id="name"></strong><button id="prev">Previous</button><button id="next">Next</button><button class="main" id="pick">Pick this one</button><button id="close">Close</button></div>
-  <iframe id="big" sandbox title="Full size choice"></iframe>
-</dialog>
+<main id="done" hidden tabindex="-1"><h1 id="thanks"></h1></main>
 
 <script>
 const data = /*DATA*/null;
 const $ = id => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-let open = 0;
 
-$("question").textContent = data.question;
-data.choices.forEach((c, i) => {
-  const frame = make("iframe", { srcdoc: c.html, title: `Preview of ${c.label}`, tabIndex: -1 });
-  frame.setAttribute("sandbox", "");
-  const view = make("div", { className: "view" }, frame);
-  $("grid").append(make("section", { className: "card" }, view, make("div", { className: "foot" },
-    make("h2", { textContent: c.label }),
-    make("button", { textContent: "See it big", onclick: () => show(i) }),
-    make("button", { textContent: "Pick", className: "main", ariaLabel: `Pick ${c.label}`, onclick: () => send(i) }))));
-  new ResizeObserver(() => {
-    const scale = view.clientWidth / 1280;
-    frame.style.transform = `scale(${scale})`;
-    view.style.height = `${800 * scale}px`;
-  }).observe(view);
-});
+$("said").textContent = data.said;
+$("better").value = data.better;
+$("missing").append(...data.missing.map(line => make("li", { textContent: line })));
+$("new").hidden = !data.words.length;
+$("words").append(...data.words.map(w => make("article", { className: "word" },
+  make("h3", { textContent: w.word }),
+  make("p", { textContent: w.means }),
+  make("p", { className: "next", textContent: "Next time, you can say:" }),
+  make("p", { textContent: `“${w.tell_ai}”` }))));
 
-function show(i) {
-  open = (i + data.choices.length) % data.choices.length;
-  $("name").textContent = data.choices[open].label;
-  $("big").srcdoc = data.choices[open].html;
-  if (!$("dialog").open) $("dialog").showModal();
-}
-$("prev").onclick = () => show(open - 1);
-$("next").onclick = () => show(open + 1);
-$("close").onclick = () => $("dialog").close();
-$("pick").onclick = () => send(open);
-$("dialog").onkeydown = e => {
-  if (e.key === "ArrowLeft") show(open - 1);
-  if (e.key === "ArrowRight") show(open + 1);
+// The box grows with the text, so the user sees the whole prompt.
+const grow = () => { const b = $("better"); b.style.height = "auto"; b.style.height = `${b.scrollHeight + 4}px`; };
+$("better").oninput = grow;
+addEventListener("resize", grow);
+grow();
+
+$("copy").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($("better").value);
+    $("copy").textContent = "Copied";
+    setTimeout(() => $("copy").textContent = "Copy", 2000);
+  } catch {
+    $("better").select();
+    $("error").textContent = "Your browser blocked the copy. The text is selected: press Ctrl+C or Cmd+C.";
+  }
 };
-
-$("none").onclick = () => {
-  if ($("said").value.trim()) return send(null);
-  $("error").textContent = "Write a few words about what feels wrong, so your AI can try again.";
-  $("said").focus();
+$("wrong").onclick = () => {
+  const open = $("fix").hidden;
+  $("fix").hidden = !open;
+  $("wrong").setAttribute("aria-expanded", open);
+  if (open) $("correction").focus();
 };
+$("use").onclick = () => send("prompt", $("better"), "Write what you want first.", "Your AI has your prompt. Go back to it.");
+$("send").onclick = () => send("correction", $("correction"), "Write a few words about what you mean first.", "Thanks. Your AI will try again. Go back to it.");
 
-async function send(pick) {
-  $("dialog").close();
+async function send(kind, box, empty, thanks) {
   $("error").textContent = "";
+  if (!box.value.trim()) {
+    $("error").textContent = empty;
+    return box.focus();
+  }
   try {
     const r = await fetch(location.pathname, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pick, said: $("said").value }),
+      body: JSON.stringify({ [kind]: box.value }),
     });
     if (!r.ok) throw new Error();
-    learn(await r.json(), pick);
   } catch {
-    $("error").textContent = "Your pick was not saved. Go back to your AI and ask it to show the choices again.";
+    $("error").textContent = "Your answer was not saved. Copy your text, go back to your AI and ask it to show the prompt again.";
+    return;
   }
-}
-
-function learn(word, pick) {
-  const box = $("learn");
-  if (word) {
-    const copy = make("button", { textContent: "Copy" });
-    copy.onclick = async () => {
-      await navigator.clipboard.writeText(word.tell_ai);
-      copy.textContent = "Copied";
-    };
-    box.append(
-      make("p", { textContent: "The word for what you picked:" }),
-      make("h1", { className: "word", textContent: word.word }),
-      make("p", { textContent: word.means }),
-      make("p", { textContent: "Next time, you can tell any AI:" }),
-      make("blockquote", { textContent: word.tell_ai }), copy);
-  } else {
-    box.append(
-      make("h1", { textContent: pick === null ? "Thanks, that helps." : "You kept the one you have." }),
-      make("p", { textContent: pick === null ? "Your AI has your words and can try different choices." : "Tell your AI what still feels off, and it can try other choices." }));
-  }
-  box.append(make("p", { className: "next", textContent: "Now go back to your AI." }));
-  $("choose").hidden = true;
-  box.hidden = false;
-  box.focus();
+  $("thanks").textContent = thanks;
+  $("review").hidden = true;
+  $("done").hidden = false;
+  $("done").focus();
   scrollTo(0, 0);
 }
 </script>
