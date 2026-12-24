@@ -1,4 +1,5 @@
 import json
+import shlex
 import sys
 import urllib.error
 import urllib.request
@@ -160,9 +161,12 @@ async def test_bad_guesses_get_a_clear_error_and_no_question(guesses, text):
 
 @pytest.mark.anyio
 async def test_works_over_mcp_like_a_real_ai_app(tmp_path):
-    # BROWSER makes webbrowser start a harmless command instead of a real browser.
+    # BROWSER replaces the real browser with a script that saves the link. shlex.join keeps Windows paths intact:
+    # without it, the command fails and Python opens the link in the real browser.
+    fake = tmp_path / "fake_browser.py"
+    fake.write_text("import pathlib, sys\npathlib.Path(__file__).with_name('opened.txt').write_text(sys.argv[1])")
     params = StdioServerParameters(command=sys.executable, args=[server.__file__],
-                                   env={"YOUMEANT_HOME": str(tmp_path), "BROWSER": f"{sys.executable} -c pass %s"})
+                                   env={"YOUMEANT_HOME": str(tmp_path), "BROWSER": shlex.join([sys.executable, str(fake)]) + " %s"})
     choices = [{"html": "<p>now</p>"}, {"html": "<p>x</p>", "word": "easing", "instruction": "Use ease-out."}]
     async with Client(params) as ai:
         assert {t.name for t in (await ai.list_tools()).tools} == {"get_words", "ask_meaning", "show_choices", "get_choice", "my_words"}
@@ -172,6 +176,7 @@ async def test_works_over_mcp_like_a_real_ai_app(tmp_path):
 
         result = await ai.call_tool("show_choices", {"field": "video", "question": "Which one?", "choices": choices})
         shown = json.loads(result.content[0].text)
+        assert (tmp_path / "opened.txt").read_text() == shown["link"]  # the real browser stayed closed
         post(shown["link"], {"pick": 1, "said": ""})
         answer = json.loads((await ai.call_tool("get_choice", {"id": shown["id"]})).content[0].text)
         assert answer["instruction"] == "Use ease-out."
