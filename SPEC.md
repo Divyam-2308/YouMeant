@@ -124,6 +124,8 @@ The user's own AI does the thinking. YouMeant needs no API key.
 
 **Note:**
 
+> **YouMeant note**
+>
 > **I understood:** Build the check that decides if a business website is outdated. Use scoring: give points for each sign, and call the site outdated above a set total. Avoid false positives: if the result is not clear, do not call the site outdated.
 >
 > **New words:** scoring. Each sign gives points, and the total decides. · false positive. The check says yes, but the true answer is no.
@@ -142,6 +144,8 @@ The user's own AI does the thinking. YouMeant needs no API key.
 
 **Note:**
 
+> **YouMeant note**
+>
 > **I understood:** Change only this in the email to the customer. Make the tone warmer, so it sounds like one person who writes to another.
 >
 > **New word:** tone. The feeling that the words give, such as friendly, formal or cold.
@@ -210,6 +214,19 @@ Each answer has these parts:
 - An answer with its expert word has 45 characters or fewer. A question has 60 or fewer.
 - The description of each input says its length limit, because some AI apps do not show the limit to the AI.
 - The user sees two forms or fewer for one first prompt.
+
+### The YouMeant mark
+The user must see which questions and notes come from YouMeant. AI apps also ask questions of their own.
+
+| Place | Mark |
+|---|---|
+| Form | The text above the questions starts with "YouMeant asks." |
+| Questions in the chat | The first line is "**YouMeant asks:**" |
+| Note in the final message | The first line is "**YouMeant note**" |
+
+- The AI shows the questions in the chat exactly as YouMeant wrote them, with the mark and all answers.
+- The instruction that comes with the clear prompt says again that the final message must be the template. Codex left the note out without it.
+- A question without the mark is not from YouMeant. YouMeant cannot mark the questions of the AI app.
 
 ### Rules for the clear prompt
 YouMeant puts the clear prompt together in this order:
@@ -310,6 +327,7 @@ They must also show that:
 10. `check_request` saves nothing.
 11. A form that closes without an answer gives the same questions for the chat.
 12. The description of each input with a length limit says a limit that is not higher than the real one.
+13. The form, the questions in the chat and the note have the YouMeant mark.
 
 ### Test with a real AI
 We use two separate sets of cases.

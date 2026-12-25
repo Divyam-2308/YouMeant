@@ -84,7 +84,7 @@ async def test_one_form_gives_the_clear_prompt_and_the_note(questions, answers, 
     assert fields["answer_1"]["enum"] == [GOOD_SITE, OLD_SITE, server.NOT_SURE, server.NONE]
     answer = json.loads(result.content[0].text)
     assert (answer["status"], answer["prompt"]) == ("ready", prompt)
-    assert answer["final_message_template"] == (f"**I understood:** {prompt}\n\n**New word:** false positive. {MEANS}\n\n"
+    assert answer["final_message_template"] == (f"**YouMeant note**\n\n**I understood:** {prompt}\n\n**New word:** false positive. {MEANS}\n\n"
                               f"**Next time, add:** {MISSING}\n\n**Done:** [your summary of the work]")
     [saved] = server.load_entries()
     assert saved == {"date": saved["date"], "said": SAID, "words": [{"name": "false positive", "means": MEANS}]}
@@ -145,15 +145,16 @@ def test_word_is_in_the_answer_only_once():
 @pytest.mark.anyio
 async def test_long_first_prompt_is_short_in_the_form_and_complete_in_the_saved_data():
     _, [form] = await ask(accept(GOOD_SITE, "Points for many signs"), said="make it better " * 50)
-    assert len(form.message) < 80 and server.load_entries()[0]["said"] == "make it better " * 50
+    assert form.message.startswith("YouMeant asks. You wrote: ") and len(form.message) < 90 and server.load_entries()[0]["said"] == "make it better " * 50
     _, [form] = await ask(accept(GOOD_SITE, "Points for many signs"), said="这封邮件听起来很奇怪" * 10)  # no spaces
-    assert "这封邮件" in form.message and len(form.message) < 80
+    assert "这封邮件" in form.message and len(form.message) < 90
 
 
 @pytest.mark.anyio
 async def test_start_instruction_keeps_the_user_safe():
     text = (await reply(accept(GOOD_SITE, "Points for many signs")))["instruction"]
     assert "ask first before you delete data, publish, send messages or spend money" in text
+    assert "Your final message must be final_message_template" in text  # without this, Codex left the note out
     assert "undo only the changes that you made for it" in text and "two options" not in text
 
 
@@ -260,7 +261,7 @@ async def test_chat_answers_give_the_same_result_as_the_form(with_form):
     form = await reply(accept(GOOD_SITE, server.NOT_SURE, more="big shops"))
     server.save_entries([])
     asked = await reply(None)
-    assert asked["questions"].startswith(f"1. {MISTAKE['question']}\n   a) {GOOD_SITE}\n") and asked["questions"].endswith(f"   d) {server.NONE}")
+    assert asked["questions"].startswith(f"**YouMeant asks:**\n1. {MISTAKE['question']}\n   a) {GOOD_SITE}\n") and asked["questions"].endswith(f"   d) {server.NONE}")
     result, seen = await ask(accept(OLD_SITE, "One clear sign") if with_form else None,
                              chat_answers={"picked": [GOOD_SITE, server.NOT_SURE], "more": "big shops"})
     assert json.loads(result.content[0].text) == form and seen == []  # no second question
