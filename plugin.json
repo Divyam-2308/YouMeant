@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "youmeant",
+  "version": "0.7.0",
+  "description": "Turn a vague prompt into a clear one, and learn the expert words.",
+  "author": { "name": "Divyam Jain", "url": "https://github.com/Divyam-2308" },
+  "homepage": "https://divyam-2308.github.io/YouMeant/",
+  "repository": "https://github.com/Divyam-2308/YouMeant",
+  "license": "MIT",
+  "keywords": ["prompt", "questions", "vocabulary", "learning"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "YouMeant",
+        "shortDescription": "Make a vague prompt clear",
+        "longDescription": "You write a vague prompt in your own words. YouMeant asks one or two short questions, builds a clear prompt from your answers, and shows you the expert word for what you meant. It runs on your computer and needs uv and git.",
+        "developerName": "Divyam Jain",
+        "category": "Productivity",
+        "websiteURL": "https://divyam-2308.github.io/YouMeant/",
+        "supportURL": "https://github.com/Divyam-2308/YouMeant/issues",
+        "defaultPrompt": ["This email sounds weird", "My sheet is a mess", "Make the video less boring"],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/icon.png"
+      }
+    }
+  }
+}

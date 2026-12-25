@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "youmeant": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Divyam-2308/YouMeant", "youmeant"]
+    }
+  }
+}
