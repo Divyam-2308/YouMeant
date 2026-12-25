@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "youmeant"
+version = "0.7.0"
+description = "Turn a vague prompt into a clear one, and learn the expert words."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["mcp>=2"]
+
+[project.scripts]
+youmeant = "server:mcp.run"
+
+[tool.setuptools]
+py-modules = ["server"]
