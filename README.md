@@ -1,60 +1,83 @@
 # YouMeant
 
-You know what you want from an AI, but you do not know the expert words for it.
-YouMeant turns your vague prompt into a clear one, and you learn the words.
+**Say it in your own words. Your AI asks what you mean, and you learn the expert word.**
 
-It works in every field: apps, writing, spreadsheets, video, business and more.
+![You write "The app should check if a business website is outdated". YouMeant asks which mistake is worse. You pick "Calling a good site outdated (false positive)". Your AI does the work, then shows the clear prompt and the meaning of "false positive".](docs/how-it-works.svg)
 
-You write: "The app should check if a business website is outdated." YouMeant starts by itself and asks one or two questions in your AI app:
+Many people know what they want from an AI, but not the expert words for it. They write a vague prompt, the AI guesses, and the result is often wrong.
+YouMeant is a small [MCP](https://modelcontextprotocol.io) server that fixes the prompt before the work starts. It works in every field: apps, writing, spreadsheets, video, business and more.
 
-> Which mistake is worse?
-> - Calling a good site outdated (false positive)
-> - Missing an outdated site (false negative)
-> - I am not sure
-> - None of these
+## How it works
 
-You click an answer and your AI starts the work. When it is done, it shows a short note:
+1. You write a vague prompt. YouMeant starts by itself.
+2. Your AI looks at the real work first, then asks one or two questions in a form. You click the answers.
+3. YouMeant builds a clear prompt from your answers, and your AI starts the work.
+4. The final message shows what the AI understood, the new word, and what to add next time.
 
-> **I understood:** Build the check that decides if a business website is outdated. Avoid false positives: if the result is not clear, do not call the site outdated.
->
-> **New word:** false positive. The check says yes, but the true answer is no.
->
-> **Next time, add:** which mistake is worse.
-
-- **No extra steps**: you do not leave your AI app, and you do not have to type.
-- **No extra questions**: it stays quiet for clear requests, bugs, questions and routine steps.
+- **It stays quiet** for clear requests, bugs, questions and routine steps.
 - **Wrong note?** Say so in your own words. The AI undoes that change and asks once more.
-- **Next time**: YouMeant remembers what your words meant, so the questions get better.
+- **It remembers** what your words meant, so the next questions get better.
+- **It is private.** YouMeant needs no API key. Your answers stay on your computer in `~/.youmeant/`. Your own AI also sees them.
 
-YouMeant needs no API key, and your answers stay on your computer in `~/.youmeant/`. Your own AI also sees them.
+## Does it start at the right time?
 
-## Install
+A tool that asks too often is worse than no tool. I tested the start rules with a real AI:
 
-You need Python 3.11 or newer. Run these commands in this folder:
+| Prompts | YouMeant started | Goal |
+|---|---|---|
+| 10 vague prompts, from ten fields | **9 of 10** | 8 or more |
+| 3 vague prompts, in the middle of a chat | **3 of 3** | 2 or more |
+| 10 clear requests, bugs, questions and routine steps | **0 of 10** | 1 or fewer |
+
+This is a small trial. I made the start rules clearer during it, and 8 of the 12 correct starts are from before that change.
+A test with five people is planned but not done.
+
+## Design decisions
+
+- **No fixed word list.** Version 0.5 had lists for web pages and videos. A list can never cover every field, so now the user's AI gives the word and YouMeant checks the format.
+- **The note comes last.** In tests, the AI skipped a note before the work in every run. A template for the final message solved it.
+- **Bad questions never reach the user.** The server refuses a question with too many answers, a word without a meaning, or an answer that is too long for the form.
+- **"I am not sure" is a real answer.** The AI then shows two options and waits. It does not guess.
+- **No form? It still works.** If the AI app cannot show a form, the same questions appear in the chat.
+
+[SPEC.md](SPEC.md) has the full product spec. The server is one file, [server.py](server.py), with 66 automatic tests in [test_server.py](test_server.py).
+
+## Try it
+
+You need Python 3.11 or newer. These commands are for Windows PowerShell:
 
 ```powershell
+git clone https://github.com/Divyam-2308/YouMeant.git
+cd YouMeant
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-On Windows, keep the folder path short. A very long path stops one library from loading.
+Keep the folder path short. On Windows, a very long path stops one library from loading.
+On macOS and Linux, use `.venv/bin/python` in place of `.venv\Scripts\python`. I tested only on Windows.
 
-## Connect
-
-Claude Code:
+Connect it to Claude Code:
 
 ```powershell
 claude mcp add --scope user youmeant -- "$PWD\.venv\Scripts\python.exe" "$PWD\server.py"
 ```
 
-Other AI apps that support MCP: add a local (stdio) server with the same program and the same file.
+For other AI apps that support MCP, add a local (stdio) server with the same program and the same file.
 
-Then use your own words, for example: "this email sounds weird, fix it" or "my customer sheet is a mess".
+Then start a new chat and write a prompt in your own words, for example "this email sounds weird, fix it" or "my customer sheet is a mess".
 
-## Test
+Run the tests:
 
 ```powershell
 .venv\Scripts\python -m pytest test_server.py
 ```
 
-The full plan is in [SPEC.md](SPEC.md).
+## Known limits
+
+- Installation needs a terminal. An easier way is the plan for version 0.7.
+- Fixed texts, such as "I am not sure", are always in English.
+- YouMeant does not check that the meaning of a word is correct. It depends on your AI.
+
+## License
+
+[MIT](LICENSE)
