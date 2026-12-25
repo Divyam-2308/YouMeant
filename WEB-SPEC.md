@@ -72,8 +72,8 @@ The design shows what YouMeant does: a vague thought becomes a clear prompt.
 | Tangled grey lines that become parallel teal lines | the thought becomes clear |
 | Yellow marker | what the user meant |
 
-- The logo is `docs/logo.svg`. It tells the same story: the Y is a person who looks for the words, the o is the tangled thought,
-  and a yellow line comes out of the tangle and runs straight under "Meant".
+- The logo is `docs/logo.svg`: the name in bold, soft letters. One yellow thread makes loose loops behind "you".
+  The same thread then runs straight under "meant". The loops are the unclear thought, and the line is the clear one.
 - The colors are deep teal, mint, fog grey and marker yellow. The picture in the README uses the same teal and yellow.
 - Yellow marks only what the user meant. Buttons and links are not yellow.
 - The lines tangle at the cursor and follow it. Behind the cursor, they repair themselves into straight lines.
