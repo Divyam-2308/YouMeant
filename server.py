@@ -21,6 +21,7 @@ TASTE = Path(os.environ.get("YOUMEANT_HOME", Path.home() / ".youmeant")) / "tast
 
 NOT_SURE = "I am not sure"
 NONE = "None of these"
+ASKS = "**YouMeant asks:**"  # AI apps also ask their own questions, so the user must see which ones are from YouMeant
 MAX_LABEL = 45  # longer answers are cut off in the form of the Claude app
 
 STEPS = f"""How to help this user. They do not know the expert words of the field, so never ask them to use one.
@@ -219,7 +220,7 @@ def ask_user(said: str, start: str, questions: list[Question], missing: str,
         **{f"answer_{n}": (Literal[tuple(q.labels)], Field(title=q.question)) for n, q in enumerate(questions, 1)},
         more=(str, Field("", title="Anything to add? (optional)", max_length=2000)))
     said = " ".join(said.split())
-    return Elicit(f'You wrote: "{said if len(said) <= 60 else said[:57] + "..."}"', form)
+    return Elicit(f'YouMeant asks. You wrote: "{said if len(said) <= 60 else said[:57] + "..."}"', form)
 
 
 # Destructive: forget_wrong removes saved words.
@@ -243,7 +244,7 @@ def ask_meaning(
         asks_in_chat = not chat_answers and isinstance(answer, AcceptedElicitation) and answer.data is None
         if wrong_before and not asks_in_chat:  # the same call comes again with chat_answers
             forget_wrong(said)
-        in_chat = "\n".join(line for n, q in enumerate(questions, 1)
+        in_chat = f"{ASKS}\n" + "\n".join(line for n, q in enumerate(questions, 1)
                             for line in (f"{n}. {q.question}", *(f"   {letter}) {label}" for letter, label in zip("abcde", q.labels))))
         if chat_answers:
             picked, more = chat_answers.picked, chat_answers.more.strip()
@@ -251,10 +252,10 @@ def ask_meaning(
             # Codex with full access declines the form itself, and the answer looks the same as from a user.
             return {"status": "closed", "questions": in_chat, "instruction": (
                 "The form closed without an answer. Some AI apps close it before the user sees it, so do not say that the user closed it. "
-                "Change nothing. Show these questions to the user in the chat and wait for the answers." + ANSWER_IN_CHAT)}
+                "Change nothing. Show these questions in the chat exactly as they are, with the first line and all answers, and wait for the answers." + ANSWER_IN_CHAT)}
         elif asks_in_chat:
             return {"status": "ask_in_chat", "questions": in_chat, "instruction": (
-                "Change nothing. Show these questions to the user and wait for the answers. "
+                "Change nothing. Show these questions in the chat exactly as they are, with the first line and all answers, and wait for the answers. "
                 "Then call ask_meaning again with the same questions and the user's answers in chat_answers. "
                 "Keep wrong_before as it was in this call.")}
         else:
@@ -268,7 +269,7 @@ def ask_meaning(
         # Without an answer to the first question, the AI would have to guess the problem.
         if not more and (picked[0] == NONE or set(picked) <= {NOT_SURE, NONE}):
             return {"status": "none", "instruction": (
-                "Change nothing. Ask one plain question in the chat: 'What did you want to get, and what did you get?'" + ANSWER_IN_CHAT)}
+                f"Change nothing. Ask one plain question in the chat: '{ASKS} What did you want to get, and what did you get?'" + ANSWER_IN_CHAT)}
 
         chosen = [a for q, p in zip(questions, picked) for a in q.answers if a.label == p]
         unsure = [q.topic for q, p in zip(questions, picked) if p == NOT_SURE]
@@ -281,7 +282,7 @@ def ask_meaning(
         known = learned()
         words = {a.word.name.casefold(): a.word for a in chosen if a.word}
         new = [f"{w.name}. {w.means}" for key, w in words.items() if key not in known]
-        note = [f"**I understood:** {prompt}"]
+        note = ["**YouMeant note**", f"**I understood:** {prompt}"]
         if new:
             note.append(f"**New word{'s' if len(new) > 1 else ''}:** {' · '.join(new)}")
         note.append(f"**Next time, add:** {missing.strip()}")
@@ -291,6 +292,8 @@ def ask_meaning(
     # A template for the final message is the only form that AIs follow. They skip a note that they must write before the work.
     template = "\n\n".join([*note, "**Done:** [your summary of the work]"])
     return {"status": "ready", "prompt": prompt, "final_message_template": template, "instruction": (
+        "The user sees the clear prompt and the new word only in your final message, so also a short final message must start with the YouMeant note. "
+        "Your final message must be final_message_template, exactly as it is, with your summary after 'Done'. "
         "Start the work now, without another question. Do what the prompt says and nothing more: "
         "if you see other problems, name them in your summary and do not change them. "
         + ("Do the clear part first. Then show two options for what the user is not sure about, and wait. " if unsure else "")
