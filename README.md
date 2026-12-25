@@ -3,22 +3,25 @@
 You know what you want from an AI, but you do not know the expert words for it.
 YouMeant turns your vague prompt into a clear one, and you learn the words.
 
-You write: "This page doesn't look good, fix it." Before the AI changes anything, it asks up to three questions:
+You write: "This page doesn't look good, fix it." YouMeant starts by itself and asks one or two questions in your AI app:
 
-> What is wrong with the lead cards?
-> - The text is too close to the edge of its box (padding)
-> - The boxes are too close to each other (margin)
-> - The most urgent leads are not first (priority order)
+> What is wrong with the leads page?
+> - Text is too close to the card edge (padding)
+> - Cards are too close together (margin)
+> - Urgent leads are not first (priority order)
 > - I am not sure
 > - None of these
 
-Then your browser shows what you wrote next to a clearer prompt:
+You click an answer and your AI starts the work. When it is done, it shows a short note:
 
-> On the leads page, add more padding inside the lead cards, so the text does not touch the edges.
-> Keep the colors and the order of the list. Do not change other parts.
+> **I understood:** Change only this on the leads page. Add more padding inside the lead cards, so the text does not touch the edges.
+>
+> **New word:** padding. The space inside a box, between its edge and its content.
+>
+> **Next time, add:** the place and the exact problem.
 
-- **You decide**: edit the prompt, use it, or say "This is not what I mean". The AI starts only after you approve.
-- **You learn**: the page shows what your prompt lacked and explains the new words.
+- **No extra steps**: you do not leave your AI app, and you do not have to type.
+- **Wrong note?** Say so in your own words. The AI undoes that change and asks once more.
 - **Next time**: YouMeant remembers what your words meant, so the questions get better.
 
 It also helps with new work, such as "Build me a sign-in page."

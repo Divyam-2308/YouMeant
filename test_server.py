@@ -1,25 +1,29 @@
 import json
-import shlex
 import sys
-import urllib.error
-import urllib.request
 
 import pytest
 from mcp import Client, StdioServerParameters
-from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ElicitResult
 
 import server
 
 SAID = "This page doesn't look good, fix it."
-BETTER = "Add more padding inside the lead cards. Fix the alignment of the titles."
-MISSING = ["The place: the lead cards"]
+START = "Change only this on the leads page."
+MISSING = "the place and the exact problem."
+PAD = "Add more padding inside the lead cards, so the text does not touch the edges."
+KEEP_COLORS = "Keep the colors."
+PADDING = "Text is too close to the card edge (padding)"
+ORDER = "Urgent leads are not first (priority order)"
+PROBLEM = {"question": "What is wrong with the leads page?", "topic": "the problem", "answers": [
+    {"text": "Text is too close to the card edge", "word": "padding", "sentence": PAD},
+    {"text": "Urgent leads are not first", "word": "priority order", "sentence": "Sort the leads by priority order, so the urgent ones come first."}]}
+KEEP = {"question": "What must stay the same?", "topic": "what must stay", "answers": [
+    {"text": "The colors", "sentence": KEEP_COLORS}, {"text": "Nothing", "sentence": "You can change everything."}]}
 
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "TASTE", tmp_path / "home" / "taste.json")
-    monkeypatch.setattr(server.webbrowser, "open", lambda link: True)
 
 
 @pytest.fixture
@@ -27,99 +31,168 @@ def anyio_backend():
     return "asyncio"
 
 
-def show(field="web", said=SAID, better=BETTER, words=("padding", "alignment"), missing=MISSING):
-    return server.show_prompt(field, said, better, list(words), missing)
+async def ask(answer=None, questions=(PROBLEM, KEEP), mode="auto", **changes):
+    """Call ask_meaning as an AI app. answer=None means that the app has no forms."""
+    seen = []
+
+    async def form(context, params):
+        seen.append(params)
+        return answer
+
+    args = {"field": "web", "said": SAID, "start": START, "questions": list(questions), "missing": MISSING, **changes}
+    async with Client(server.mcp, mode=mode, elicitation_callback=form if answer else None) as ai:
+        result = await ai.call_tool("ask_meaning", args)
+    return result, seen
 
 
-def read(link):
-    with urllib.request.urlopen(link) as r:
-        return r.read().decode()
+async def reply(*args, **kwargs):
+    result, _ = await ask(*args, **kwargs)
+    assert not result.is_error, result.content[0].text
+    return json.loads(result.content[0].text)
 
 
-def post(link, body):
-    request = urllib.request.Request(link, json.dumps(body).encode(), {"Content-Type": "application/json"})
-    with urllib.request.urlopen(request) as r:
-        return r.status
+def accept(*answers, more=""):
+    return ElicitResult(action="accept", content={**{f"answer_{n}": a for n, a in enumerate(answers, 1)}, "more": more})
 
 
-def test_every_pack_word_is_complete_and_unique():
+def test_every_pack_word_is_complete_unique_and_fits_in_an_answer():
     assert {"web", "video"} <= set(server.PACKS)
     for words in server.PACKS.values():
         assert len({w["word"] for w in words}) == len(words)
         for w in words:
             assert set(w) == {"word", "means", "people_say", "tell_ai"} and all(w.values())
+            assert len(w["word"]) + 3 <= server.MAX_LABEL - 20  # room for the plain words
 
 
-# The better prompt
-
-def test_page_shows_both_prompts_the_gaps_and_the_words():
-    text = read(show()["link"]).split("const data = ")[1].split(";\n")[0]
-    data = json.loads(text)
-    assert (data["said"], data["better"], data["missing"]) == (SAID, BETTER, MISSING)
-    assert [w["word"] for w in data["words"]] == ["padding", "alignment"] and data["words"][0]["means"]
-
-
-def test_approved_prompt_keeps_the_edits_and_saves_only_the_words_in_it():
-    shown = show()
-    edited = "Add more Padding inside the big cards only."
-    assert post(shown["link"], {"prompt": f" {edited} "}) == 200
-    answer = server.get_prompt(shown["id"])
-    assert (answer["status"], answer["prompt"]) == ("approved", edited)
-    [saved] = server.get_words("web")["earlier"]
-    assert (saved["said"], saved["words"]) == (SAID, ["padding"])  # the user removed alignment
-    assert [w["word"] for w in server.my_words()] == ["padding"]
-    assert server.get_words("video")["earlier"] == []
-
-    with pytest.raises(urllib.error.HTTPError, match="404"):  # a second answer must not change the first
-        post(shown["link"], {"prompt": "Something different"})
-    assert server.get_prompt(shown["id"])["prompt"] == edited
-
-
-def test_correction_returns_the_users_words_and_saves_nothing():
-    shown = show()
-    post(shown["link"], {"correction": "I mean the order of the list"})
-    answer = server.get_prompt(shown["id"])
-    assert (answer["status"], answer["user_said"]) == ("not_right", "I mean the order of the list")
-    assert "Change nothing" in answer["instruction"] and "prompt" not in answer
-    assert server.load_entries() == []
-
-
-@pytest.mark.parametrize("body", [
-    {}, [], [1], {"prompt": "  "}, {"correction": ""}, {"prompt": 5}, {"other": "x"},
-    {"prompt": "a", "correction": "b"}, {"prompt": "x" * 4001}])
-def test_bad_answers_are_refused_and_not_saved(body):
-    shown = show()
-    with pytest.raises(urllib.error.HTTPError, match="400"):
-        post(shown["link"], body)
-    assert server.load_entries() == [] and not server.REVIEWS[shown["id"]].done.is_set()
-
-
-def test_long_text_in_any_language_is_accepted():
-    shown = show()
-    post(shown["link"], {"prompt": "अ" * 1500})
-    assert server.get_prompt(shown["id"])["prompt"] == "अ" * 1500
-
-
-def test_html_in_a_prompt_cannot_run():
-    attack = "</script><script>alert(1)</script>"
-    page = read(show(said=attack, better=f"padding {attack}", words=["padding"], missing=[attack])["link"])
-    assert "<script>alert" not in page and page.count("</script>") == 1
-
-
-@pytest.mark.parametrize("change, text", [
-    ({"field": "cooking"}, "No word pack"),
-    ({"words": ["pacing"]}, "Not in the 'web' pack: pacing"),
-    ({"words": ["contrast"]}, "does not contain: contrast"),
-    ({"better": "x" * 1001, "words": []}, "1001 characters"),
-    ({"better": " ", "words": []}, "better prompt"),
-    ({"said": " "}, "first prompt"),
-    ({"missing": []}, "1 to 3 lines"),
-    ({"missing": ["a", "b", "c", "d"]}, "1 to 3 lines"),
-    ({"missing": [" "]}, "1 to 3 lines"),
+@pytest.mark.anyio
+@pytest.mark.parametrize("mode", ["auto", "legacy"])  # new and old AI apps
+@pytest.mark.parametrize("questions, answers, prompt", [
+    ([PROBLEM], [PADDING], f"{START} {PAD}"),
+    ([PROBLEM, KEEP], [PADDING, "The colors"], f"{START} {PAD} {KEEP_COLORS}"),
 ])
-def test_wrong_prompts_get_a_clear_error(change, text):
-    with pytest.raises(ToolError, match=text):
-        show(**change)
+async def test_one_form_gives_the_clear_prompt_and_the_note(questions, answers, prompt, mode):
+    result, [form] = await ask(accept(*answers), questions, mode)
+    fields = form.requested_schema["properties"]
+    assert SAID in form.message
+    assert [fields[f"answer_{n}"]["title"] for n in range(1, len(questions) + 1)] == [q["question"] for q in questions]
+    assert fields["answer_1"]["enum"] == [PADDING, ORDER, server.NOT_SURE, server.NONE]
+    answer = json.loads(result.content[0].text)
+    assert (answer["status"], answer["prompt"]) == ("ready", prompt)
+    assert answer["final_message_template"] == (f"**I understood:** {prompt}\n\n"
+                              "**New word:** padding. The space inside a box, between its edge and its content.\n\n"
+                              f"**Next time, add:** {MISSING}\n\n**Done:** [your summary of the work]")
+    [saved] = server.get_words("web")["earlier"]
+    assert (saved["said"], saved["words"]) == (SAID, ["padding"])
+    assert [w["word"] for w in server.my_words()] == ["padding"] and server.get_words("video")["earlier"] == []
+
+
+def test_word_is_in_the_answer_only_once():
+    answer = server.Answer(text="Text is too close to the card edge (padding)", word="padding", sentence=PAD)
+    assert answer.label == PADDING
+
+
+@pytest.mark.anyio
+async def test_long_first_prompt_is_short_in_the_form_and_complete_in_the_saved_data():
+    _, [form] = await ask(accept(PADDING, "The colors"), said="make it better " * 50)
+    assert len(form.message) < 80 and server.load_entries()[0]["said"] == "make it better " * 50
+
+
+@pytest.mark.anyio
+async def test_a_part_that_the_user_does_not_know_asks_for_two_options():
+    answer = await reply(accept(PADDING, server.NOT_SURE))
+    assert answer["prompt"] == f"{START} {PAD} I am not sure about what must stay. Give me two options before you change it."
+    assert "Do the clear part first" in answer["instruction"]
+
+
+@pytest.mark.anyio
+async def test_own_words_are_in_the_prompt_without_changes():
+    more = "only the BIG cards, plz\nnot the small ones"
+    assert (await reply(accept(PADDING, server.NONE, more=more)))["prompt"] == f"{START} {PAD} I also want to say: {more}"
+    answer = await reply(accept(server.NONE, server.NONE, more=more))
+    assert answer["prompt"] == f"{START} I also want to say: {more}" and "New word" not in answer["final_message_template"]
+    assert len(server.load_entries()) == 1  # an answer without a picked meaning is not saved
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("answer, status, text", [
+    (accept(server.NOT_SURE, server.NOT_SURE), "not_sure", "easier questions"),
+    (accept(server.NONE, server.NONE), "none", "one plain question"),
+    (accept(server.NONE, server.NOT_SURE), "none", "one plain question"),
+    (ElicitResult(action="decline"), "closed", "Ask in the chat"),
+    (ElicitResult(action="cancel"), "closed", "Ask in the chat"),
+    (None, "ask_in_chat", "wait for the answers"),
+])
+async def test_no_useful_answer_never_starts_a_change(answer, status, text):
+    result = await reply(answer)
+    assert result["status"] == status and text in result["instruction"] and "Change nothing" in result["instruction"]
+    assert "prompt" not in result and "final_message_template" not in result and server.load_entries() == []
+
+
+@pytest.mark.anyio
+async def test_learned_word_is_not_new_again():
+    await ask(accept(PADDING, "The colors"))
+    assert "New word" not in (await reply(accept(PADDING, "The colors")))["final_message_template"]
+    assert "**New word:** priority order." in (await reply(accept(ORDER, "The colors")))["final_message_template"]
+
+
+@pytest.mark.anyio
+async def test_two_new_words_are_in_one_note():
+    second = {**KEEP, "answers": [{"text": "Too pale", "word": "contrast", "sentence": "Increase the contrast."}, KEEP["answers"][0]]}
+    note = (await reply(accept(PADDING, "Too pale (contrast)"), [PROBLEM, second]))["final_message_template"]
+    assert "**New words:** padding. " in note and " · contrast. " in note
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("with_form", [True, False])
+async def test_chat_answers_give_the_same_result_as_the_form(with_form):
+    form = await reply(accept(PADDING, server.NOT_SURE, more="big cards"))
+    server.save_entries([])
+    asked = await reply(None)
+    assert asked["questions"].startswith(f"1. {PROBLEM['question']}\n   a) {PADDING}\n") and asked["questions"].endswith(f"   d) {server.NONE}")
+    result, seen = await ask(accept(ORDER, "Nothing") if with_form else None,
+                             chat_answers={"picked": [PADDING, server.NOT_SURE], "more": "big cards"})
+    assert json.loads(result.content[0].text) == form and seen == []  # no second question
+
+
+@pytest.mark.anyio
+async def test_wrong_note_is_forgotten_and_older_entries_stay():
+    def saved():
+        return [(e["said"], e["words"]) for e in server.load_entries()]
+
+    await ask(accept(PADDING, "The colors"), said="older")
+    await ask(accept(PADDING, "The colors"))
+    await ask(None, wrong_before=True)  # the answers come in the next call
+    assert len(saved()) == 2
+    await ask(None, wrong_before=True, chat_answers={"picked": [ORDER, "The colors"]})
+    assert saved() == [("older", ["padding"]), (SAID, ["priority order"])]
+    await ask(ElicitResult(action="decline"), wrong_before=True)
+    assert saved() == [("older", ["padding"])]
+    await ask(accept(server.NONE, server.NONE, more="colors"))  # this note saves nothing
+    await ask(accept(ORDER, "The colors"), wrong_before=True)
+    assert saved() == [("older", ["padding"]), (SAID, ["priority order"])]
+
+
+ANSWERS = PROBLEM["answers"]
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("changes, text", [
+    ({"field": "cooking"}, "No word pack"),
+    ({"questions": []}, "1 or 2 questions"),
+    ({"questions": [PROBLEM, KEEP, KEEP]}, "1 or 2 questions"),
+    ({"questions": [{**PROBLEM, "answers": ANSWERS[:1]}]}, "2 or 3 different answers"),
+    ({"questions": [{**PROBLEM, "answers": ANSWERS[:1] * 2}]}, "2 or 3 different answers"),
+    ({"questions": [KEEP]}, "needs a word from the pack"),
+    ({"questions": [{**PROBLEM, "answers": [ANSWERS[0], {"text": "Slow", "word": "pacing", "sentence": "Fix the pacing."}]}]}, "Not in the 'web' pack: pacing"),
+    ({"questions": [{**PROBLEM, "answers": [ANSWERS[0], {**ANSWERS[1], "text": "x" * 40}]}]}, "Too long"),
+    ({"questions": [{**PROBLEM, "answers": [ANSWERS[0], {**ANSWERS[1], "sentence": "Sort the list."}]}]}, "Missing: priority order"),
+    ({"start": " "}, "cannot be empty"),
+    ({"chat_answers": {"picked": [PADDING]}}, "one answer in chat_answers for each"),
+    ({"chat_answers": {"picked": ["the edge", "The colors"]}}, "'the edge' is not an answer"),
+])
+async def test_wrong_input_gets_a_clear_error_and_the_user_sees_no_form(changes, text):
+    result, seen = await ask(accept(PADDING, "The colors"), **changes)
+    assert result.is_error and text in result.content[0].text and seen == [] and server.load_entries() == []
 
 
 @pytest.mark.parametrize("text, word, found", [
@@ -133,120 +206,19 @@ def test_mentions_finds_whole_words(text, word, found):
 
 def test_words_from_older_versions_are_still_there():
     old = {"date": "2026-12-24", "field": "web", "passed": [], "said": "messy"}
-    for picked in ("padding", None, "current version"):
-        server.save_entry({**old, "picked": picked})
-    server.save_entry({"date": "2026-12-25", "field": "web", "said": "messy", "words": ["layout", "padding"]})
+    server.save_entries([*({**old, "picked": p} for p in ("padding", None, "current version")),
+                         {"date": "2026-12-25", "field": "web", "said": "messy", "words": ["layout", "padding"]}])
     assert [w["word"] for w in server.my_words()] == ["padding", "layout"]
-
-
-# The questions
-
-PLACE = {"question": "Which part feels wrong?", "topic": "the place", "answers": [{"text": "The lead cards"}, {"text": "The filters"}]}
-PROBLEM = {"question": "What is wrong with it?", "topic": "the problem", "answers": [
-    {"text": "The text is too close to the edge", "word": "padding"},
-    {"text": "The urgent leads are not first", "word": "priority order"}]}
-KEEP = {"question": "What must stay?", "topic": "what must stay", "answers": [{"text": "The colors"}, {"text": "Nothing"}]}
-PADDING = "The text is too close to the edge (padding)"
-
-
-async def ask(answer=None, questions=(PLACE, PROBLEM), mode="auto"):
-    """Call ask_meaning as an AI app. answer=None means that the app has no forms."""
-    seen = []
-
-    async def form(context, params):
-        seen.append(params)
-        return answer
-
-    async with Client(server.mcp, mode=mode, elicitation_callback=form if answer else None) as ai:
-        result = await ai.call_tool("ask_meaning", {"field": "web", "said": SAID, "questions": list(questions)})
-    return result, seen
-
-
-def accept(*answers, more=""):
-    return ElicitResult(action="accept", content={**{f"answer_{n}": a for n, a in enumerate(answers, 1)}, "more": more})
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize("mode", ["auto", "legacy"])  # new and old AI apps
-@pytest.mark.parametrize("questions, answers", [
-    ([PROBLEM], [PADDING]),
-    ([PLACE, PROBLEM], ["The lead cards", PADDING]),
-    ([PLACE, PROBLEM, KEEP], ["The lead cards", PADDING, "The colors"]),
-])
-async def test_one_form_returns_all_answers(questions, answers, mode):
-    result, [form] = await ask(accept(*answers, more="only the big cards"), questions, mode)
-    assert SAID in form.message
-    fields = form.requested_schema["properties"]
-    assert [fields[f"answer_{n}"]["title"] for n in range(1, len(questions) + 1)] == [q["question"] for q in questions]
-    assert fields[f"answer_{questions.index(PROBLEM) + 1}"]["enum"] == [
-        PADDING, "The urgent leads are not first (priority order)", server.NOT_SURE, server.NONE]
-    reply = json.loads(result.content[0].text)
-    assert [a["answer"] for a in reply["answers"]] == answers
-    assert (reply["status"], reply["user_said"], reply["add_to_prompt"]) == ("answered", "only the big cards", [])
-    assert "Change nothing" in reply["instruction"] and "show_prompt" in reply["instruction"]
-    assert server.load_entries() == []  # only an approved prompt is saved
-
-
-@pytest.mark.anyio
-async def test_a_part_that_the_user_does_not_know_goes_into_the_prompt():
-    result, _ = await ask(accept("The lead cards", server.NOT_SURE))
-    reply = json.loads(result.content[0].text)
-    assert reply["status"] == "answered"
-    assert reply["add_to_prompt"] == ["I am not sure about the problem. Give me two options before you change it."]
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize("answer, status, text", [
-    (accept(server.NOT_SURE, server.NOT_SURE), "not_sure", "easier questions"),
-    (accept(server.NONE, server.NONE), "none", "one plain question"),
-    (accept(server.NONE, server.NOT_SURE), "none", "one plain question"),
-    (accept(server.NONE, server.NONE, more="the colors"), "answered", "own words"),
-    (ElicitResult(action="decline"), "closed", "Ask in the chat"),
-    (ElicitResult(action="cancel"), "closed", "Ask in the chat"),
-    (None, "ask_in_chat", "wait for the answers"),
-])
-async def test_no_answer_ever_starts_a_change(answer, status, text):
-    result, _ = await ask(answer)
-    reply = json.loads(result.content[0].text)
-    assert reply["status"] == status and text in reply["instruction"] and "Change nothing" in reply["instruction"]
-    assert server.load_entries() == []
-    if answer is None:
-        assert f"2. What is wrong with it?\n   a) {PADDING}\n" in reply["questions"]
-        assert reply["questions"].endswith(f"   d) {server.NONE}")
-
-
-@pytest.mark.anyio
-@pytest.mark.parametrize("questions, text", [
-    ([], "1 to 3 questions"),
-    ([PLACE, PROBLEM, KEEP, PLACE], "1 to 3 questions"),
-    ([{**PROBLEM, "answers": PROBLEM["answers"][:1]}], "2 or 3 different answers"),
-    ([{**PROBLEM, "answers": PROBLEM["answers"][:1] * 2}], "2 or 3 different answers"),
-    ([PLACE], "needs a word from the pack"),
-    ([{**PROBLEM, "answers": [{"text": "Too slow", "word": "pacing"}, {"text": "Too pale"}]}], "Not in the 'web' pack: pacing"),
-])
-async def test_bad_questions_get_a_clear_error_and_the_user_sees_nothing(questions, text):
-    result, seen = await ask(accept(PADDING), questions)
-    assert result.is_error and text in result.content[0].text and seen == []
 
 
 @pytest.mark.anyio
 async def test_works_over_mcp_like_a_real_ai_app(tmp_path):
-    # BROWSER replaces the real browser with a script that saves the link. shlex.join keeps Windows paths intact:
-    # without it, the command fails and Python opens the link in the real browser.
-    fake = tmp_path / "fake_browser.py"
-    fake.write_text("import pathlib, sys\npathlib.Path(__file__).with_name('opened.txt').write_text(sys.argv[1])")
-    params = StdioServerParameters(command=sys.executable, args=[server.__file__],
-                                   env={"YOUMEANT_HOME": str(tmp_path), "BROWSER": shlex.join([sys.executable, str(fake)]) + " %s"})
-    prompt = {"field": "video", "said": "it moves like a robot", "better": "Use easing on the title.", "missing": ["The place: the title"]}
+    params = StdioServerParameters(command=sys.executable, args=[server.__file__], env={"YOUMEANT_HOME": str(tmp_path)})
     async with Client(params) as ai:
-        assert {t.name for t in (await ai.list_tools()).tools} == {"get_words", "ask_meaning", "show_prompt", "get_prompt", "my_words"}
-
-        wrong = await ai.call_tool("show_prompt", {**prompt, "words": ["hook"]})
-        assert wrong.is_error and "does not contain: hook" in wrong.content[0].text  # the AI can correct itself
-
-        result = await ai.call_tool("show_prompt", {**prompt, "words": ["easing"]})
-        shown = json.loads(result.content[0].text)
-        assert (tmp_path / "opened.txt").read_text() == shown["link"]  # the real browser stayed closed
-        post(shown["link"], {"prompt": "Use easing on the title and the logo."})
-        answer = json.loads((await ai.call_tool("get_prompt", {"id": shown["id"]})).content[0].text)
-        assert answer["prompt"] == "Use easing on the title and the logo."
+        assert {t.name for t in (await ai.list_tools()).tools} == {"get_words", "ask_meaning", "my_words"}
+        args = {"field": "web", "said": SAID, "start": START, "questions": [PROBLEM], "missing": MISSING}
+        asked = json.loads((await ai.call_tool("ask_meaning", args)).content[0].text)
+        assert asked["status"] == "ask_in_chat"
+        ready = json.loads((await ai.call_tool("ask_meaning", {**args, "chat_answers": {"picked": [PADDING]}})).content[0].text)
+        assert ready["prompt"] == f"{START} {PAD}"
+    assert json.loads((tmp_path / "taste.json").read_text(encoding="utf-8"))[0]["words"] == ["padding"]
