@@ -108,16 +108,19 @@
   .code button { position: absolute; top: 9px; right: 9px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); font: 500 13px var(--type); cursor: pointer; }
   .code button:hover { border-color: var(--ink); }
   .code pre.hand { font: 25px/1.2 var(--hand); }
-  .choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 24px; }
-  .choices label { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 6px; font-weight: 500; font-size: 15px; cursor: pointer; }
-  .choices label:hover { border-color: var(--deep); }
-  .choices input:checked + label { background: var(--quiet); border-color: var(--deep); box-shadow: inset 0 0 0 1px var(--deep); }
-  .panel { display: none; }
-  .panel .btn { margin-top: 14px; }
-  .tool:has(#t-claude:checked) .p-claude, .tool:has(#t-cursor:checked) .p-cursor, .tool:has(#t-vscode:checked) .p-vscode,
-  .tool:has(#t-codex:checked) .p-codex, .tool:has(#t-antigravity:checked) .p-antigravity, .tool:has(#t-devin:checked) .p-devin,
-  .tool:has(#t-other:checked) .p-other { display: block; }
-  details { margin-top: 20px; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; margin-top: 44px; border: 1px solid var(--line); border-radius: 18px; background: var(--line); overflow: hidden; }
+  .cards a { display: grid; gap: 26px; padding: 24px; background: #fff; font-weight: 500; font-size: 15px; text-decoration: none; }
+  .cards a:last-child { grid-column: span 2; }
+  .cards a:hover { background: var(--quiet); }
+  .cards a:focus-visible { outline-offset: -4px; }
+  .cards small { display: block; color: var(--soft); font-size: 14px; font-weight: 400; }
+  .cards i { display: inline-block; font-style: normal; transition: translate .2s; }
+  .cards a:hover i { translate: 4px 0; }
+  .after { margin-top: 18px; max-width: 44em; color: var(--soft); }
+  .guides details { margin-top: 0; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .guides details:first-of-type { margin-top: 14px; border-top: 1px solid var(--line); }
+  .guides details[open] { padding-bottom: 20px; }
+  .guides [id] { scroll-margin-top: 64px; }
   summary { width: fit-content; padding: 6px 0; font-weight: 500; font-size: 15px; cursor: pointer; }
 
   .private { display: grid; grid-template-columns: 1fr 1fr; gap: 20px clamp(28px, 5vw, 72px); margin-bottom: 40px; padding: clamp(32px, 6vw, 72px); border-radius: 18px; background: var(--deep); color: #fff; }
@@ -127,6 +130,12 @@
   footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 24px clamp(20px, 5vw, 76px); border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
 
   @media (max-width: 1180px) { .tools { padding-top: 212px; } }
+  @media (max-width: 940px) { .cards { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) {
+    .cards { grid-template-columns: 1fr; }
+    .cards a { grid-template-columns: 40px 1fr; align-items: center; gap: 18px; padding: 18px 20px; }
+    .cards a:last-child { grid-column: auto; }
+  }
   @media (max-width: 760px) {
     .bar nav { display: none; }
     .demo, .private { grid-template-columns: minmax(0, 1fr); }
@@ -173,12 +182,12 @@
     <div class="tools">
       Pick your tool to see how it connects
       <div>
-        <a href="#connect" data-tool="claude"><img src="icons/claude.svg" width="32" height="32" alt="Claude Code"><span aria-hidden="true">Claude Code</span></a>
-        <a href="#connect" data-tool="cursor"><img src="icons/cursor.png" width="32" height="32" alt="Cursor"><span aria-hidden="true">Cursor</span></a>
-        <a href="#connect" data-tool="vscode"><img src="icons/vscode.svg" width="32" height="32" alt="VS Code"><span aria-hidden="true">VS Code</span></a>
-        <a href="#connect" data-tool="codex"><img src="icons/codex.svg" width="32" height="32" alt="Codex"><span aria-hidden="true">Codex</span></a>
-        <a href="#connect" data-tool="antigravity"><img src="icons/antigravity.svg" width="32" height="32" alt="Antigravity"><span aria-hidden="true">Antigravity</span></a>
-        <a href="#connect" data-tool="devin"><img src="icons/devin.svg" width="32" height="32" alt="Devin"><span aria-hidden="true">Devin</span></a>
+        <a href="#connect"><img src="icons/claude.svg" width="32" height="32" alt="Claude Code"><span aria-hidden="true">Claude Code</span></a>
+        <a href="#connect"><img src="icons/cursor.png" width="32" height="32" alt="Cursor"><span aria-hidden="true">Cursor</span></a>
+        <a href="#connect"><img src="icons/vscode.svg" width="32" height="32" alt="VS Code"><span aria-hidden="true">VS Code</span></a>
+        <a href="#connect"><img src="icons/codex.svg" width="32" height="32" alt="Codex"><span aria-hidden="true">Codex</span></a>
+        <a href="#connect"><img src="icons/antigravity.svg" width="32" height="32" alt="Antigravity"><span aria-hidden="true">Antigravity</span></a>
+        <a href="#connect"><img src="icons/devin.svg" width="32" height="32" alt="Devin"><span aria-hidden="true">Devin</span></a>
       </div>
     </div>
   </header>
@@ -226,10 +235,21 @@
     <section id="connect" class="wrap">
       <h2>Connect your tool</h2>
       <p class="lead">You need no account and no API key. YouMeant is free and runs on your computer.</p>
+      <div class="cards">
+        <a data-server href="claude-cli://open?q=Connect%20the%20YouMeant%20MCP%20server%20%28https%3A%2F%2Fgithub.com%2FDivyam-2308%2FYouMeant%29%20to%20this%20tool.%0A1.%20Check%20that%20uv%20and%20git%20are%20installed.%20If%20one%20is%20missing%2C%20ask%20me%20first%2C%20then%20install%20it%20from%20its%20official%20source.%0A2.%20Run%20this%20command%3A%20claude%20mcp%20add%20--scope%20user%20youmeant%20%22--%22%20uvx%20--from%20git%2Bhttps%3A%2F%2Fgithub.com%2FDivyam-2308%2FYouMeant%20youmeant%0A3.%20Check%20that%20youmeant%20is%20in%20the%20list%20of%20MCP%20servers.%0A4.%20Tell%20me%20to%20close%20this%20tool%20and%20open%20it%20again."><img src="icons/claude.svg" width="40" height="40" alt=""><span><small>Claude Code</small> Add to Claude Code <i aria-hidden="true">→</i></span></a>
+        <a data-server href="cursor://anysphere.cursor-deeplink/mcp/install?name=youmeant&amp;config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJnaXQraHR0cHM6Ly9naXRodWIuY29tL0RpdnlhbS0yMzA4L1lvdU1lYW50IiwieW91bWVhbnQiXX0%3D"><img src="icons/cursor.png" width="40" height="40" alt=""><span><small>Cursor</small> Add to Cursor <i aria-hidden="true">→</i></span></a>
+        <a data-server href="vscode:mcp/install?%7B%22name%22%3A%22youmeant%22%2C%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22--from%22%2C%22git%2Bhttps%3A%2F%2Fgithub.com%2FDivyam-2308%2FYouMeant%22%2C%22youmeant%22%5D%7D"><img src="icons/vscode.svg" width="40" height="40" alt=""><span><small>VS Code</small> Add to VS Code <i aria-hidden="true">→</i></span></a>
+        <a data-server href="codex://new?prompt=Connect%20the%20YouMeant%20MCP%20server%20%28https%3A%2F%2Fgithub.com%2FDivyam-2308%2FYouMeant%29%20to%20this%20tool.%0A1.%20Check%20that%20uv%20and%20git%20are%20installed.%20If%20one%20is%20missing%2C%20ask%20me%20first%2C%20then%20install%20it%20from%20its%20official%20source.%0A2.%20Run%20this%20command%3A%20codex%20mcp%20add%20youmeant%20%22--%22%20uvx%20--from%20git%2Bhttps%3A%2F%2Fgithub.com%2FDivyam-2308%2FYouMeant%20youmeant%0AIf%20the%20codex%20command%20is%20missing%2C%20add%20the%20same%20server%20to%20~%2F.codex%2Fconfig.toml.%0A3.%20Check%20that%20youmeant%20is%20in%20the%20list%20of%20MCP%20servers.%0A4.%20Tell%20me%20to%20close%20this%20tool%20and%20open%20it%20again."><img src="icons/codex.svg" width="40" height="40" alt=""><span><small>Codex</small> Add to Codex <i aria-hidden="true">→</i></span></a>
+        <a href="#guide-antigravity"><img src="icons/antigravity.svg" width="40" height="40" alt=""><span><small>Antigravity</small> View install guide <i aria-hidden="true">→</i></span></a>
+        <a href="#guide-devin"><img src="icons/devin.svg" width="40" height="40" alt=""><span><small>Devin</small> View install guide <i aria-hidden="true">→</i></span></a>
+        <a href="#guide-other"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="30" height="30" rx="8"/><path d="M20 14v12M14 20h12"/></svg><span><small>Other tool</small> View install guide <i aria-hidden="true">→</i></span></a>
+      </div>
+      <p class="after">Claude Code and Codex open with a message that is ready: read it and send it. Cursor and VS Code ask you to confirm.</p>
+
       <ol class="steps">
         <li><div>
-          <h3>Install uv</h3>
-          <p>uv is a free program that starts YouMeant for you. You also need <a href="https://git-scm.com/downloads">git</a>. Skip this step if you have both.</p>
+          <h3>Install uv, if you do not have it</h3>
+          <p>YouMeant needs uv, a free program that starts it, and <a href="https://git-scm.com/downloads">git</a>. In Claude Code and Codex, your AI checks this and asks you before it installs them. For all other tools, install both yourself.</p>
           <p class="os">Windows</p>
           <div class="code"><pre>powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"</pre></div>
           <p class="os">macOS and Linux</p>
@@ -237,28 +257,18 @@
           <p>Then close your coding tool and your terminal, and open them again.</p>
         </div></li>
 
-        <li><div class="tool">
-          <h3 id="pick-tool">Pick your coding tool</h3>
-          <div class="choices" role="radiogroup" aria-labelledby="pick-tool">
-            <input class="pick" type="radio" name="t" id="t-claude" checked><label for="t-claude"><img src="icons/claude.svg" width="20" height="20" alt="">Claude Code</label>
-            <input class="pick" type="radio" name="t" id="t-cursor"><label for="t-cursor"><img src="icons/cursor.png" width="20" height="20" alt="">Cursor</label>
-            <input class="pick" type="radio" name="t" id="t-vscode"><label for="t-vscode"><img src="icons/vscode.svg" width="20" height="20" alt="">VS Code</label>
-            <input class="pick" type="radio" name="t" id="t-codex"><label for="t-codex"><img src="icons/codex.svg" width="20" height="20" alt="">Codex</label>
-            <input class="pick" type="radio" name="t" id="t-antigravity"><label for="t-antigravity"><img src="icons/antigravity.svg" width="20" height="20" alt="">Antigravity</label>
-            <input class="pick" type="radio" name="t" id="t-devin"><label for="t-devin"><img src="icons/devin.svg" width="20" height="20" alt="">Devin</label>
-            <input class="pick" type="radio" name="t" id="t-other"><label for="t-other">Other tool</label>
-          </div>
-
-          <div class="panel p-claude">
-            <p>Paste this into your terminal.</p>
-            <div class="code"><pre data-server>claude mcp add --scope user youmeant "--" uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant</pre></div>
-          </div>
-
-          <div class="panel p-cursor">
-            <p>The button opens Cursor and asks you to confirm. It also works for Grok Build, the new name of Cursor.</p>
-            <a class="btn" data-server href="cursor://anysphere.cursor-deeplink/mcp/install?name=youmeant&amp;config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLWZyb20iLCJnaXQraHR0cHM6Ly9naXRodWIuY29tL0RpdnlhbS0yMzA4L1lvdU1lYW50IiwieW91bWVhbnQiXX0%3D">Connect Cursor</a>
-            <details><summary>The button does nothing?</summary>
-              <p>Put this in the file <code>~/.cursor/mcp.json</code>. If the file has other servers, add only the <code>youmeant</code> part.</p>
+        <li><div class="guides">
+          <h3>Install guide</h3>
+          <p>Use this if your tool has no "Add to" link, or if the link does nothing.</p>
+          <details><summary>Claude Code</summary>
+            <div id="guide-claude">
+              <p>"Add to Claude Code" works after you have sent one message to Claude Code in a terminal. If it does nothing, paste this into your terminal.</p>
+              <div class="code"><pre data-server>claude mcp add --scope user youmeant "--" uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant</pre></div>
+            </div>
+          </details>
+          <details><summary>Cursor</summary>
+            <div id="guide-cursor">
+              <p>"Add to Cursor" also works for Grok Build, the new name of Cursor. If it does nothing, put this in the file <code>~/.cursor/mcp.json</code>. If the file has other servers, add only the <code>youmeant</code> part.</p>
               <div class="code"><pre data-server>{
   "mcpServers": {
     "youmeant": {
@@ -267,14 +277,11 @@
     }
   }
 }</pre></div>
-            </details>
-          </div>
-
-          <div class="panel p-vscode">
-            <p>The button opens VS Code and asks you to confirm.</p>
-            <a class="btn" data-server href="vscode:mcp/install?%7B%22name%22%3A%22youmeant%22%2C%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22--from%22%2C%22git%2Bhttps%3A%2F%2Fgithub.com%2FDivyam-2308%2FYouMeant%22%2C%22youmeant%22%5D%7D">Connect VS Code</a>
-            <details><summary>The button does nothing?</summary>
-              <p>Put this in the file <code>~/.copilot/mcp-config.json</code>. If the file has other servers, add only the <code>youmeant</code> part.</p>
+            </div>
+          </details>
+          <details><summary>VS Code</summary>
+            <div id="guide-vscode">
+              <p>If "Add to VS Code" does nothing, put this in the file <code>~/.copilot/mcp-config.json</code>. If the file has other servers, add only the <code>youmeant</code> part.</p>
               <div class="code"><pre data-server>{
   "mcpServers": {
     "youmeant": {
@@ -285,19 +292,19 @@
     }
   }
 }</pre></div>
-            </details>
-          </div>
-
-          <div class="panel p-codex">
-            <p>Paste this into your terminal.</p>
-            <div class="code"><pre data-server>codex mcp add youmeant "--" uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant</pre></div>
-          </div>
-
-          <div class="panel p-antigravity">
-            <p>Paste this into your terminal.</p>
-            <div class="code"><pre data-server>agy mcp add youmeant "--" uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant</pre></div>
-            <details><summary>You do not have the agy command?</summary>
-              <p>Put this in the file <code>~/.gemini/config/mcp_config.json</code>. If the file has other servers, add only the <code>youmeant</code> part.</p>
+            </div>
+          </details>
+          <details><summary>Codex</summary>
+            <div id="guide-codex">
+              <p>"Add to Codex" needs the desktop app. If it does nothing, paste this into your terminal.</p>
+              <div class="code"><pre data-server>codex mcp add youmeant "--" uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant</pre></div>
+            </div>
+          </details>
+          <details><summary>Antigravity</summary>
+            <div id="guide-antigravity">
+              <p>Paste this into your terminal.</p>
+              <div class="code"><pre data-server>agy mcp add youmeant "--" uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant</pre></div>
+              <p>If you do not have the <code>agy</code> command, put this in the file <code>~/.gemini/config/mcp_config.json</code>. If the file has other servers, add only the <code>youmeant</code> part.</p>
               <div class="code"><pre data-server>{
   "mcpServers": {
     "youmeant": {
@@ -306,14 +313,13 @@
     }
   }
 }</pre></div>
-            </details>
-          </div>
-
-          <div class="panel p-devin">
-            <p>Devin was called Windsurf before. Paste this into your terminal.</p>
-            <div class="code"><pre data-server>devin mcp add -s user youmeant "--" uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant</pre></div>
-            <details><summary>You do not have the devin command?</summary>
-              <p>Put this in the file <code>~/.config/devin/mcp_config.json</code>. On Windows, the file is <code>%APPDATA%\devin\mcp_config.json</code>.</p>
+            </div>
+          </details>
+          <details><summary>Devin</summary>
+            <div id="guide-devin">
+              <p>Devin was called Windsurf before. Paste this into your terminal.</p>
+              <div class="code"><pre data-server>devin mcp add -s user youmeant "--" uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant</pre></div>
+              <p>If you do not have the <code>devin</code> command, put this in the file <code>~/.config/devin/mcp_config.json</code>. On Windows, the file is <code>%APPDATA%\devin\mcp_config.json</code>. If the file has other servers, add only the <code>youmeant</code> part.</p>
               <div class="code"><pre data-server>{
   "mcpServers": {
     "youmeant": {
@@ -322,12 +328,12 @@
     }
   }
 }</pre></div>
-            </details>
-          </div>
-
-          <div class="panel p-other">
-            <p>YouMeant works with each AI app that can start a local MCP server. Most of them read settings in this form.</p>
-            <div class="code"><pre data-server>{
+            </div>
+          </details>
+          <details><summary>Other tool</summary>
+            <div id="guide-other">
+              <p>YouMeant works with each AI app that can start a local MCP server. Most of them read settings in this form.</p>
+              <div class="code"><pre data-server>{
   "mcpServers": {
     "youmeant": {
       "command": "uvx",
@@ -335,7 +341,8 @@
     }
   }
 }</pre></div>
-          </div>
+            </div>
+          </details>
         </div></li>
 
         <li><div>
@@ -452,8 +459,8 @@
     follow(1.15, 0, 1.7, 700); // one pass by itself when the page opens, also for phones
   }
 
-  for (const link of document.querySelectorAll("[data-tool]"))
-    link.addEventListener("click", () => { document.getElementById("t-" + link.dataset.tool).checked = true; });
+  for (const card of document.querySelectorAll('.cards a[href^="#"]')) // not every browser opens a closed guide by itself
+    card.addEventListener("click", () => { document.querySelector(card.hash).closest("details").open = true; });
 
   for (const box of document.querySelectorAll(".code")) {
     const pre = box.querySelector("pre"), button = document.createElement("button");

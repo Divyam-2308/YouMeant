@@ -30,7 +30,7 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 - It does not use the colors or the typeface of that picture. See "The look of YouMeant".
 - Top bar: the name, links to the sections, and a "Connect" button.
 - Headline, one sentence of explanation, and two buttons: "Connect your tool" and "Try an example".
-- A row shows the logos of the coding tools. A click on a logo opens the steps for that tool.
+- A row shows the logos of the coding tools. A click on a logo goes to the cards in "Connect".
 - The name appears when the cursor or the keyboard focus is on a logo. Screen readers also read the name.
 - The logos are in `docs/icons`. They belong to their owners, and the page does not change them.
 - The page does not claim users or partners that YouMeant does not have.
@@ -41,20 +41,29 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 - The example runs in the page. It sends nothing.
 
 ### 3. Connect
-- Step 1: install uv. There is one command for Windows and one for macOS and Linux.
-- Step 2: pick a coding tool and connect it.
-- Step 3: open a new chat and write a vague prompt.
+- The section starts with one card for each tool, as on the Framer MCP page. The card shows the logo, the name and one action.
+- "Add to [tool]" connects the tool with one click. Then the user confirms or sends the ready message.
+- "View install guide" opens the guide of that tool, lower on the page. These tools have no public install link for YouMeant.
+- Wide screens show four cards in a row. Phones show one card in a row.
+- Below the cards there are three steps:
+  1. Install uv, if the user does not have it. In Claude Code and Codex, the AI does this after it asks.
+  2. The install guide has one closed part for each tool. It is also the help if a card does nothing.
+  3. Open a new chat and write a vague prompt.
 
 | Tool | How to connect | Other way |
 |---|---|---|
-| Claude Code | one command | none |
-| Cursor | connect button | JSON for `~/.cursor/mcp.json` |
-| VS Code | connect button | JSON for `~/.copilot/mcp-config.json` |
-| Codex | one command | none |
+| Claude Code | card with a ready message | one command |
+| Cursor | card | JSON for `~/.cursor/mcp.json` |
+| VS Code | card | JSON for `~/.copilot/mcp-config.json` |
+| Codex | card with a ready message | one command |
 | Antigravity | one command | JSON for `~/.gemini/config/mcp_config.json` |
 | Devin (was Windsurf) | one command | JSON for its config file |
 | Other tool | JSON | none |
 
+- The Claude Code card uses a `claude-cli://open` link. The Codex card uses a `codex://new` link.
+- These links open the tool with a message in the input box. The user reads the message and sends it.
+- The message tells the AI to check uv and git, to ask before it installs them, and to run the command of that tool.
+- The Claude Code link works only after the user has sent one message in a terminal. The Codex link needs the desktop app.
 - Commands use `"--"` with quotes. PowerShell removes `--` without quotes for tools that npm installed.
 - Each command and each JSON block has a "Copy" button. The button shows "Copied" after a click.
 - If the browser blocks the copy, the page selects the text and tells the user to press Ctrl+C.
@@ -92,8 +101,8 @@ The design shows what YouMeant does: a vague thought becomes a clear prompt.
 - Publishing the page, making the repository public, and a package on PyPI
 
 ## How to test
-1. Run `python -m pytest`. The tests decode each connect button and read each command and JSON block.
+1. Run `python -m pytest`. The tests decode each "Add to" card and read each command and JSON block.
    All of them must start the same server.
 2. Start the package with `uvx` from the project folder. It must list three tools over MCP.
 3. Run the Claude Code, Antigravity and VS Code setup with temporary settings. Read the saved settings.
-4. Open the page at 1280 and 360 pixels. Use each tool tab, each answer and the copy button.
+4. Open the page at 1280 and 360 pixels. Use each card, each answer and the copy button.
