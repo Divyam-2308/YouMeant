@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1d2733">
+  <title id="t">How YouMeant works</title>
+  <desc id="d">The user writes: The app should check if a business website is outdated. YouMeant asks which mistake is worse. The user picks: calling a good site outdated, false positive. The AI does the work, then shows the clear prompt and the meaning of false positive.</desc>
+  <rect width="880" height="500" rx="16" fill="#dfe8e6"/>
+
+  <g font-size="13" font-weight="600" fill="#48605c">
+    <text x="32" y="42">1. You write it your way</text>
+    <text x="32" y="162">2. You click what you mean</text>
+    <text x="488" y="42">3. Your AI does the work and shows this note</text>
+  </g>
+
+  <rect x="32" y="56" width="416" height="72" rx="14" fill="#1f4d47"/>
+  <g fill="#fff" font-size="16">
+    <text x="52" y="87">The app should check if a business</text>
+    <text x="52" y="110">website is outdated.</text>
+  </g>
+
+  <rect x="32" y="176" width="416" height="292" rx="14" fill="#fff"/>
+  <text x="52" y="210" font-size="17" font-weight="600">Which mistake is worse?</text>
+  <rect x="44" y="228" width="392" height="44" rx="8" fill="#eef4f3" stroke="#1f4d47" stroke-width="1.5"/>
+  <rect x="284" y="238" width="104" height="24" rx="3" fill="#ffd84d"/>
+  <g fill="none" stroke="#7d8f8c" stroke-width="1.5">
+    <circle cx="64" cy="250" r="7" stroke="#1f4d47"/>
+    <circle cx="64" cy="298" r="7"/>
+    <circle cx="64" cy="346" r="7"/>
+    <circle cx="64" cy="394" r="7"/>
+  </g>
+  <circle cx="64" cy="250" r="3.5" fill="#1f4d47"/>
+  <text x="82" y="255">Calling a good site outdated</text>
+  <text x="336" y="255" text-anchor="middle">(false positive)</text>
+  <text x="82" y="303">Missing an outdated site (false negative)</text>
+  <text x="82" y="351">I am not sure</text>
+  <text x="82" y="399">None of these</text>
+  <text x="52" y="444" font-size="14" fill="#5c6b69">Anything to add? (optional)</text>
+
+  <rect x="488" y="56" width="360" height="412" rx="14" fill="#fff"/>
+  <text x="510" y="92" font-weight="700">I understood</text>
+  <text x="510" y="118">Build the check that decides if a business</text>
+  <text x="510" y="141">website is outdated. Avoid false positives:</text>
+  <text x="510" y="164">if the result is not clear, do not call the</text>
+  <text x="510" y="187">site outdated.</text>
+  <path d="M510 212H826M510 338H826M510 406H826" stroke="#dfe8e6" stroke-width="1.5"/>
+  <text x="510" y="242" font-weight="700">New word</text>
+  <rect x="504" y="254" width="104" height="24" rx="3" fill="#ffd84d"/>
+  <text x="556" y="271" text-anchor="middle" font-weight="600">false positive</text>
+  <text x="510" y="300">The check says yes, but the true answer</text>
+  <text x="510" y="320">is no.</text>
+  <text x="510" y="366" font-weight="700">Next time, add</text>
+  <text x="510" y="389">which mistake is worse.</text>
+  <text x="510" y="434" font-weight="700">Done</text>
+  <text x="556" y="434" fill="#5c6b69">a summary of the finished work</text>
+</svg>
