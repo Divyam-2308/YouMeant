@@ -130,6 +130,16 @@ def test_check_asks_only_for_a_real_doubt_that_is_not_a_small_edit(surprise, oth
     assert not server.TASTE.exists()  # the check saves nothing
 
 
+@pytest.mark.parametrize("similar, others, small_edit, result, place, surprise", [
+    ("your lead search", 0, False, "ask", True, False), ("your lead search", 5, False, "ask", True, True),
+    ("", 5, False, "ask", False, True), (" None ", 0, False, "work", False, False), ("your lead search", 5, True, "work", False, False)])
+def test_check_asks_where_a_new_thing_belongs(similar, others, small_edit, result, place, surprise):
+    checked = server.check_request("A script that reads websites.", "They wanted a button.", others, small_edit, similar)
+    assert checked["next"] == result
+    assert ("what they have (your lead search), or make a separate one?" in checked["instruction"]) == place
+    assert ("about the surprise" in checked["instruction"]) == surprise
+
+
 def test_get_words_gives_the_steps_and_the_last_20_entries():
     entries = [{"date": "2026-12-25", "said": str(n), "words": [{"name": "tone", "means": "The feeling."}]} for n in range(21)]
     server.save_entries([*entries, {"date": "2026-12-25", "said": "no word", "words": []}, {"date": "2026-10-01", "said": "old", "picked": None}])
@@ -350,7 +360,7 @@ async def test_works_over_mcp_like_a_real_ai_app(tmp_path):
     params = StdioServerParameters(command=sys.executable, args=[str(alone)], env={"YOUMEANT_HOME": str(tmp_path)})
     async with Client(params) as ai:
         tools = {t.name: set(t.input_schema["properties"]) for t in (await ai.list_tools()).tools}
-        assert tools == {"check_request": {"my_result", "surprise", "others", "small_edit"}, "get_words": set(), "my_words": set(), "ask_meaning": {
+        assert tools == {"check_request": {"my_result", "surprise", "others", "small_edit", "similar"}, "get_words": set(), "my_words": set(), "ask_meaning": {
             "said", "start", "questions", "missing", "chat_answers", "wrong_before"}}
         args = {"said": SAID, "start": START, "questions": [MISTAKE], "missing": MISSING}
         asked = json.loads((await ai.call_tool("ask_meaning", args)).content[0].text)
