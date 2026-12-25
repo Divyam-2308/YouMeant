@@ -3,31 +3,30 @@
 You know what you want from an AI, but you do not know the expert words for it.
 YouMeant turns your vague prompt into a clear one, and you learn the words.
 
-You write: "This page doesn't look good, fix it." YouMeant starts by itself and asks one or two questions in your AI app:
+It works in every field: apps, writing, spreadsheets, video, business and more.
 
-> What is wrong with the leads page?
-> - Text is too close to the card edge (padding)
-> - Cards are too close together (margin)
-> - Urgent leads are not first (priority order)
+You write: "The app should check if a business website is outdated." YouMeant starts by itself and asks one or two questions in your AI app:
+
+> Which mistake is worse?
+> - Calling a good site outdated (false positive)
+> - Missing an outdated site (false negative)
 > - I am not sure
 > - None of these
 
 You click an answer and your AI starts the work. When it is done, it shows a short note:
 
-> **I understood:** Change only this on the leads page. Add more padding inside the lead cards, so the text does not touch the edges.
+> **I understood:** Build the check that decides if a business website is outdated. Avoid false positives: if the result is not clear, do not call the site outdated.
 >
-> **New word:** padding. The space inside a box, between its edge and its content.
+> **New word:** false positive. The check says yes, but the true answer is no.
 >
-> **Next time, add:** the place and the exact problem.
+> **Next time, add:** which mistake is worse.
 
 - **No extra steps**: you do not leave your AI app, and you do not have to type.
+- **No extra questions**: it stays quiet for clear requests, bugs, questions and routine steps.
 - **Wrong note?** Say so in your own words. The AI undoes that change and asks once more.
 - **Next time**: YouMeant remembers what your words meant, so the questions get better.
 
-It also helps with new work, such as "Build me a sign-in page."
-
-It works for web pages and videos. Each field is one file in `words/`, so a new field needs no new code.
-YouMeant needs no API key, and your answers stay on your computer in `~/.youmeant/`.
+YouMeant needs no API key, and your answers stay on your computer in `~/.youmeant/`. Your own AI also sees them.
 
 ## Install
 
@@ -50,7 +49,7 @@ claude mcp add --scope user youmeant -- "$PWD\.venv\Scripts\python.exe" "$PWD\se
 
 Other AI apps that support MCP: add a local (stdio) server with the same program and the same file.
 
-Then use your own words, for example: "this page looks messy, make it better" or "build me a sign-in page".
+Then use your own words, for example: "this email sounds weird, fix it" or "my customer sheet is a mess".
 
 ## Test
 
