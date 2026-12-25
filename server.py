@@ -33,7 +33,7 @@ If only one result fits their words after you look, or they want no questions, d
    Use it only if it was the same kind of work. If one of its words fits, write it exactly the same.
    The first question finds the problem, or what the result must do.
    Ask a second question only if its answer changes the work, for example what must stay the same, who the result is for, or which mistake is worse.
-   If check_request returned 'ask', the first question is about the surprise.
+   If check_request returned 'ask', ask the questions that it named.
    Each answer is one result that the user can picture, not only a technique. If it has a clear disadvantage, say so. Do not repeat a result that the user refused.
    Make the answers different in kind, not versions of one idea. For an email: it sounds too stiff, the next step is not clear, the main point comes too late.
    Give an answer its expert word if there is one. At least one answer needs one.
@@ -171,12 +171,21 @@ def check_request(
             "Count honestly: that you find your reading more likely does not make it 0. It is 0 if the user or a file already names this point and decides it."))],
         small_edit: Annotated[bool, Field(description=(
             "This is about the size of your work, not about how easy a correction is. True only if my_result is one small edit, such as one size, one name or one date. "
-            "False if you write, rewrite, calculate, sort or build something, or if you give a plan or advice."))]) -> dict:
+            "False if you write, rewrite, calculate, sort or build something, or if you give a plan or advice."))],
+        similar: Annotated[str, Field(description=(
+            "Only if my_result makes a new thing, such as a new tool, script, page, sheet or document: which thing do they already have that does a part of the same job, "
+            "for example reads the same input or gives the same kind of result? Look in the work and in the chat, and name it in words that the user knows. "
+            "Empty if there is none, if you only change a thing that they have, or if the user already said to add it there or to keep it separate."))] = "") -> dict:
     """Call this before you create or rewrite something, or give a plan or a recommendation. It finds out if you are about to guess."""
-    if others >= 2 and not small_edit:  # one of ten is normal noise
-        return {"next": "ask", "instruction": (
-            "You are about to guess. Call get_words and then ask_meaning. The first question is about the surprise, "
-            "and its answers are the results that the user can choose from.")}
+    if small_edit:
+        return {"next": "work", "instruction": "Do the work now. Do not ask."}
+    ask = []
+    if similar.strip().casefold() not in ("", "none"):
+        ask.append(f"One question is where the new thing belongs: add it to what they have ({similar.strip()}), or make a separate one? An answer names what they have.")
+    if others >= 2:  # one of ten is normal noise
+        ask.append("One question is about the surprise, and its answers are the results that the user can choose from.")
+    if ask:
+        return {"next": "ask", "instruction": " ".join(["You are about to guess. Call get_words and then ask_meaning.", *ask])}
     return {"next": "work", "instruction": "Do the work now. Do not ask."}
 
 

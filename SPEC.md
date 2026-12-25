@@ -50,6 +50,7 @@ It does this for each new request, also in the middle of a chat and in any langu
 | `surprise` | the most likely reason why the user would say "That is not what I meant" |
 | `others` | a number from 0 to 10. Ten careful people get the same words and files. How many of them make the other result? |
 | `small_edit` | true only if the work is one small edit, such as one size, one name or one date |
+| `similar` | the thing that the user already has and that does a part of the same job. Empty if there is none. |
 
 The AI looks for the surprise in this order:
 1. The same words also mean a different result.
@@ -62,7 +63,8 @@ What the AI plans to tell the user only at the end is also a surprise.
 
 | `others` | `small_edit` | Result |
 |---|---|---|
-| 2 or more | false | `ask`: the AI starts YouMeant. The first question is about the surprise. |
+| 2 or more | false | `ask`: the AI starts YouMeant. One question is about the surprise. |
+| any number, and `similar` has a name | false | `ask`: one question is "add to it, or make a separate one?" |
 | All other cases | | `work`: the AI does the work and does not ask. |
 
 - `others` is 0 if the user or a file already decides the point.
@@ -70,6 +72,24 @@ What the AI plans to tell the user only at the end is also a surprise.
 - `small_edit` is about the size of the work. It is not about how easy a correction is.
 - The answers are numbers and yes or no. For this reason, the check works in every language.
 - The tool saves nothing.
+
+### Add to it, or make a separate one?
+Sometimes the user asks for something new, but already has something that does a similar job.
+Then the AI must not decide alone where the new thing belongs.
+
+- The AI writes the name of the existing thing in `similar`. YouMeant then tells the AI to ask.
+- One of the questions is: add to the existing thing, or make a separate one?
+- The question or an answer names the existing thing, in words that the user knows.
+- The AI does not ask this if the user already said where the new thing belongs.
+- The AI does not ask this for a change to one existing thing.
+- The rule applies in every field: a tool, a sheet, a document, a course or a video.
+
+**Why:** in two real chats, the AI made a second tool next to an existing one.
+The user then had two tools for one job.
+
+**How to test:** use real requests from old chats, with the old and the new version.
+1. If a similar thing exists, the form must ask this question.
+2. If the user names the place, or wants a change to one thing, the form must not ask it.
 
 ### When the AI does not call the tool
 - The user asks for a fact.
@@ -203,7 +223,7 @@ Each answer has these parts:
 - At least one answer in the form has an expert word.
 
 ### Rules for the questions
-- The first question is about the surprise from the check. It finds the problem, or what the result must do.
+- The AI asks the questions that the check named. The first question finds the problem, or what the result must do.
 - Each answer is one result that the user can picture. It does not name only a technique.
 - If one result has a clear disadvantage, its answer says so.
 - An answer does not repeat a result that the user already refused.
@@ -292,7 +312,7 @@ The AI must never fill in `chat_answers` with its own guess.
 - YouMeant does not check that a meaning is correct. It depends on the user's AI.
 
 ## Changes from version 0.7
-- The tool `check_request` is new. The input fields of the other three tools and the saved data do not change.
+- The tool `check_request` is new. Its field `similar` is optional. The input fields of the other three tools and the saved data do not change.
 - If the form closes without an answer, the same questions appear in the chat. Codex with full access closes the form by itself.
 - The description of each input now says its length limit. Codex does not show the limit to the AI in another way.
 - The start rules of version 0.6 are gone. They looked at how the user writes, and people write in too many ways.
@@ -322,7 +342,7 @@ They must also show that:
 5. `my_words` shows new words with meanings and old words without them.
 6. The server starts without the folder `words/`.
 7. The server instructions have 1,500 characters or fewer. The first line has the start rule, because Codex first shows the AI only this line.
-8. `check_request` returns `ask` only if `others` is 2 or more and the work is not one small edit.
+8. `check_request` returns `ask` only if `others` is 2 or more or `similar` has a name, and the work is not one small edit.
 9. The language of `surprise` does not change the result.
 10. `check_request` saves nothing.
 11. A form that closes without an answer gives the same questions for the chat.
@@ -405,5 +425,4 @@ Make one result from each prompt: the first prompt and the clear prompt. Do not 
 YouMeant is a success if at least four people:
 - use three clicks or fewer, need 30 seconds or less, and do not have to type
 - prefer the result from the clear prompt
-- can explain one new word one day later
 - want to use YouMeant again
