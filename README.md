@@ -72,6 +72,22 @@ Run the tests:
 .venv\Scripts\python -m pytest test_server.py
 ```
 
+## Use it as a plugin
+
+First install [uv](https://docs.astral.sh/uv/) and git. Then type this in Claude Code:
+
+```
+/plugin install youmeant --marketplace Divyam-2308/YouMeant
+```
+
+The plugin contains no code of its own. It starts this command, which downloads YouMeant from this repository and its libraries from PyPI:
+
+```
+uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
+```
+
+YouMeant saves your first prompts and the words you learned in `~/.youmeant/taste.json`. YouMeant sends them nowhere, but your own AI sees them. Delete the file to remove them.
+
 ## Known limits
 
 - Installation needs a terminal. An easier way is the plan for version 0.7.

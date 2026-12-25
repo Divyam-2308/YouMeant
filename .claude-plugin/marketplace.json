@@ -1,0 +1,12 @@
+{
+  "name": "youmeant",
+  "description": "YouMeant: turn a vague prompt into a clear one.",
+  "owner": { "name": "Divyam Jain" },
+  "plugins": [
+    {
+      "name": "youmeant",
+      "source": "./",
+      "description": "Turn a vague prompt into a clear one, and learn the expert words."
+    }
+  ]
+}

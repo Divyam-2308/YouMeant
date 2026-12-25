@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 from mcp.server import MCPServer
 from mcp.server.mcpserver import AcceptedElicitation, Context, Elicit, ElicitationResult, Resolve
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 TASTE = Path(os.environ.get("YOUMEANT_HOME", Path.home() / ".youmeant")) / "taste.json"
@@ -141,6 +142,8 @@ def learned() -> dict[str, dict]:
 ANSWER_IN_CHAT = (" Then call ask_meaning again with the same questions and their answer in chat_answers. "
                   f"If it is not one of your answers, use '{NONE}' and put their own words in 'more'.")
 
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
+
 mcp = MCPServer("youmeant", instructions="""Use youmeant to turn a vague prompt into a clear one before you do the work, in any field.
 Start it by yourself, at any point in a chat, only if all three are true:
 1. You can only guess the meaning. The prompt, the chat and the project do not say it. A good guess is not enough.
@@ -159,7 +162,7 @@ Start with get_words, and change nothing before the user answers.
 Write your final message with the final_message_template that ask_meaning returns.""")
 
 
-@mcp.tool()
+@mcp.tool(title="Get earlier words", annotations=READ_ONLY)
 def get_words() -> dict:
     """Start here when the user's request for work is vague, in any field.
     Returns the steps to follow, and what the user's own words meant earlier."""
@@ -202,7 +205,8 @@ def ask_user(said: str, start: str, questions: list[Question], missing: str,
     return Elicit(f'You wrote: "{said if len(said) <= 60 else said[:57] + "..."}"', form)
 
 
-@mcp.tool()
+# Destructive: forget_wrong removes saved words.
+@mcp.tool(title="Ask what you mean", annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False))
 def ask_meaning(
         said: Annotated[str, Field(description="The user's first prompt, exactly as they wrote it")],
         start: Annotated[str, Field(max_length=300, description=(
@@ -277,7 +281,7 @@ def ask_meaning(
         "and call ask_meaning with the same said, new questions and wrong_before.")}
 
 
-@mcp.tool()
+@mcp.tool(title="List my words", annotations=READ_ONLY)
 def my_words() -> list[dict]:
     """List every expert word that the user has learned, with its meaning. Words from old versions have no meaning."""
     return list(learned().values())
