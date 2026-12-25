@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>YouMeant: say it your way, get what you meant</title>
 <meta name="description" content="YouMeant turns a vague prompt into a clear one before your AI starts to work. Connect it to Claude Code, Cursor, VS Code, Codex, Antigravity and more.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath fill='%23124e47' d='M12 2a10 10 0 1 1-4.6 18.9L2 22l1.1-5.4A10 10 0 0 1 12 2z'/%3E%3Cpath stroke='%23fff' d='M7 9.8q1.25-3 2.5 0t2.5 0t2.5 0t2.5 0'/%3E%3Cpath stroke='%23ffd84d' d='M7 14.8h6'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='none' stroke-linecap='round' stroke-linejoin='round' stroke-width='6'%3E%3Crect width='64' height='64' rx='15' fill='%23124e47'/%3E%3Cg stroke='%23fff'%3E%3Ccircle cx='32' cy='13' r='6'/%3E%3Cpath d='M13 20L29 36L49 28L46 19M29 36V46'/%3E%3C/g%3E%3Cpath stroke='%23ffd84d' d='M15 54H49'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
@@ -46,9 +46,8 @@
   .light.fog { left: 0; bottom: 0; width: 56%; height: 78%; background: radial-gradient(ellipse 62% 48% at 6% 56%, #b4c2c3, #ccd7d7b3 45%, #fff0); }
   .light.lines { inset: 0; width: 100%; height: 100%; }
   .hero::after { content: ""; position: absolute; z-index: -1; inset: auto 0 -1px; height: 110px; background: linear-gradient(#fff0, #fff 92%); }
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 24px clamp(20px, 5vw, 76px); }
-  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: -.03em; font-size: 18px; text-decoration: none; }
-  .brand svg { width: 22px; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 18px clamp(20px, 5vw, 76px); }
+  .brand img { display: block; width: auto; height: 54px; }
   .bar nav { display: flex; gap: 30px; font-size: 14px; font-weight: 500; }
   .bar nav a { text-decoration: none; color: var(--soft); }
   .bar nav a:hover { color: var(--ink); }
@@ -124,7 +123,8 @@
   .private { display: grid; grid-template-columns: 1fr 1fr; gap: 20px clamp(28px, 5vw, 72px); margin-bottom: 40px; padding: clamp(32px, 6vw, 72px); border-radius: 18px; background: var(--deep); color: #fff; }
   .private p { color: #cfe3df; font-size: 17px; }
   .private p + p { margin-top: 14px; }
-  footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 24px clamp(20px, 5vw, 76px); border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
+  footer img { width: auto; height: 46px; }
+  footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 24px clamp(20px, 5vw, 76px); border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; }
 
   @media (max-width: 1180px) { .tools { padding-top: 212px; } }
   @media (max-width: 760px) {
@@ -159,10 +159,7 @@
     <canvas class="light lines" aria-hidden="true"></canvas>
 
     <div class="bar">
-      <a class="brand" href="#">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path fill="#124e47" d="M12 2a10 10 0 1 1-4.6 18.9L2 22l1.1-5.4A10 10 0 0 1 12 2z"/><path stroke="#fff" d="M7 9.8q1.25-3 2.5 0t2.5 0t2.5 0t2.5 0"/><path stroke="#ffd84d" d="M7 14.8h6"/></svg>
-        YouMeant
-      </a>
+      <a class="brand" href="#"><img src="logo.svg" width="164" height="52" alt="YouMeant"></a>
       <nav aria-label="Sections"><a href="#example">Example</a><a href="#connect">Connect</a><a href="#privacy">Privacy</a></nav>
       <a class="btn" href="#connect">Connect</a>
     </div>
@@ -359,7 +356,7 @@
     </section>
   </main>
 
-  <footer><span>YouMeant</span><a href="https://github.com/Divyam-2308/YouMeant">Read the code on GitHub</a></footer>
+  <footer><img src="logo.svg" width="164" height="52" alt="YouMeant"><a href="https://github.com/Divyam-2308/YouMeant">Read the code on GitHub</a></footer>
 </div>
 
 <script>
