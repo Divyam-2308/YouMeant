@@ -1,4 +1,4 @@
-# YouMeant: product spec, version 0.6
+# YouMeant: product spec, version 0.8
 
 ## Goal
 Many people use AI, but they do not know the expert words of the field that they work in.
@@ -16,11 +16,11 @@ Examples: a person who builds an app, cleans a spreadsheet, writes an email, edi
 
 ## What changes
 
-| | Version 0.5 | Version 0.6 |
+| | Version 0.7 | Version 0.8 |
 |---|---|---|
-| Fields | Web pages and videos | Every field |
-| Expert words | A fixed list in two files | The user's AI gives the word and its meaning |
-| When it starts | A page or a video, and a vague request | Any vague request |
+| When it starts | The words of the user are vague | A wrong guess can surprise the user |
+| Who decides | The AI, in its head | The AI writes down the surprise. YouMeant compares it with a fixed rule |
+| Tools | Three | Four |
 
 The flow for the user does not change: click the answers, get the result, and read the note.
 
@@ -34,26 +34,74 @@ YouMeant makes sure that the AI asks, uses the word and teaches it.
 - **Note**: the start of the AI's final message. It shows the clear prompt and the new word.
 
 ## When YouMeant starts
-YouMeant starts by itself, at any point in a chat. It starts only if all three are true:
-1. The AI can only guess the meaning. The prompt, the chat and the project do not say it. A good guess is not enough.
-2. The possible meanings lead to clearly different results.
-3. The user describes a feeling, a wish or a goal, and does not name the exact thing.
-   Or the user asks for new work without the details that decide the result. Example: "Build me a sign-in page."
+YouMeant starts by itself, at any point in a chat and in any field.
+There is one check for every request. There is no list of phrases, signs or fields.
+YouMeant asks only if a wrong guess costs the user more than one question.
+It looks at what can go wrong: what could make the user say "That is not what I meant"?
 
-YouMeant does not start if:
-- the request already says what to do and where
-- the user reports a bug that the AI can investigate
-- the user asks a question and wants an answer, not work
-- the request is a routine step, such as commit, push, run or test
-- the user answers a question from the AI, or picks an option that the AI gave
-- the user says that they want no questions
+### The check: `check_request`
+The AI calls this tool before it creates or rewrites something, or gives a plan or a recommendation.
+It calls the tool after it looks at the real work. The user has to do nothing.
+It does this for each new request, also in the middle of a chat and in any language.
 
-If the AI is not sure, it does not start YouMeant. Too many questions are worse than one missed question.
+| Input | Meaning |
+|---|---|
+| `my_result` | what the user gets if the AI follows its own reading |
+| `surprise` | the most likely reason why the user would say "That is not what I meant" |
+| `others` | a number from 0 to 10. Ten careful people get the same words and files. How many of them make the other result? |
+| `small_edit` | true only if the work is one small edit, such as one size, one name or one date |
+
+The AI looks for the surprise in this order:
+1. The same words also mean a different result.
+2. The AI decided something important for the user.
+3. Something will not work or will be missing, and the user does not know it.
+
+What the AI plans to tell the user only at the end is also a surprise.
+
+**Output:** YouMeant decides with a fixed rule.
+
+| `others` | `small_edit` | Result |
+|---|---|---|
+| 2 or more | false | `ask`: the AI starts YouMeant. The first question is about the surprise. |
+| All other cases | | `work`: the AI does the work and does not ask. |
+
+- `others` is 0 if the user or a file already decides the point.
+- That the AI finds its own reading more likely does not make `others` 0.
+- `small_edit` is about the size of the work. It is not about how easy a correction is.
+- The answers are numbers and yes or no. For this reason, the check works in every language.
+- The tool saves nothing.
+
+### When the AI does not call the tool
+- The user asks for a fact.
+- The user reports a bug that the AI can find.
+- The request is a routine step, such as commit, push, run or test.
+- The user gave the exact text or value for the edit.
+- The user says that they want no questions.
+- The user answers a question or picks an option from the AI.
+
+### Limits
+- YouMeant starts once for one request. If the user closes the form, it does not start again for that request.
+  The questions that YouMeant then shows in the chat are part of the same start.
+- If the user says that the result is wrong, the AI does the check again with the new message.
+  If the wrong result came from a YouMeant note, the rule "If the note is wrong" applies.
+
+### Examples
+These cases are only examples. They are not part of the instructions as a list of signs.
+
+| Request | Possible surprise | YouMeant |
+|---|---|---|
+| "Shorten this report for my boss." | The boss needs one page to decide from, not the full text with fewer words. | Starts |
+| "Plan a trip for my parents in May." | They want quiet days in one place, not many places. | Starts |
+| "Remove the customers that we do not need." | The AI decides who is not needed. | Starts |
+| "Put my old videos on one page." | Two videos have a format that browsers cannot play. | Starts |
+| "Make the title bigger." | It is too big, but the work is one small edit. | Quiet |
+| "Sort the list like the other list." | None. The other list is by date. | Quiet |
+| "The total is wrong, fix it." | None. There is one correct total. | Quiet |
 
 ## How it works
-1. The user writes a vague prompt to their AI.
-2. The AI calls `get_words`. It gets the steps and the words that the user learned before.
-3. The AI looks at the real work. It does not ask about things that it can see there.
+1. The user writes a prompt to their AI. The AI looks at the real work.
+2. The AI calls `check_request`. If the result is `work`, the AI does the work and the next steps do not apply.
+3. The AI calls `get_words`. It gets the steps and the words that the user learned before.
 4. The AI calls `ask_meaning` with one or two questions. The user clicks the answers in one form.
 5. YouMeant makes the clear prompt from the answers. It saves the expert words.
 6. The AI does the work. It follows the clear prompt only.
@@ -113,10 +161,11 @@ The user's own AI does the thinking. YouMeant needs no API key.
 Each question also has "I am not sure" and "None of these". Each form has one optional text field.
 The form shows only the start of a long first prompt.
 
-## Features: three MCP tools
+## Features: four MCP tools
 
 | Tool | Input | Output |
 |---|---|---|
+| `check_request` | see "When YouMeant starts" | `ask` or `work` |
 | `get_words` | none | the steps for the AI, and the last 20 entries that have a word |
 | `ask_meaning` | see the next table | the clear prompt and the template for the final message, or the next step |
 | `my_words` | none | all words that the user has learned, with their meanings |
@@ -125,7 +174,7 @@ The form shows only the start of a long first prompt.
 
 | Input | Meaning |
 |---|---|
-| `said` | the first prompt, exactly as the user wrote it |
+| `said` | the newest request, exactly as the user wrote it |
 | `start` | the first sentence of the clear prompt |
 | `questions` | one or two questions. Each question has a topic and two or three answers |
 | `missing` | one short line for "Next time, add" |
@@ -150,12 +199,16 @@ Each answer has these parts:
 - At least one answer in the form has an expert word.
 
 ### Rules for the questions
-- The first question finds the problem, or what the result must do.
+- The first question is about the surprise from the check. It finds the problem, or what the result must do.
+- Each answer is one result that the user can picture. It does not name only a technique.
+- If one result has a clear disadvantage, its answer says so.
+- An answer does not repeat a result that the user already refused.
 - The AI asks a second question only if its answer changes the work.
   Examples: what must stay the same, who the result is for, or which mistake is worse.
 - The answers are different in kind. They are not three versions of the same idea.
 - The questions and the answers use plain words. The expert word is in parentheses after the plain words.
 - An answer with its expert word has 45 characters or fewer. A question has 60 or fewer.
+- The description of each input says its length limit, because some AI apps do not show the limit to the AI.
 - The user sees two forms or fewer for one first prompt.
 
 ### Rules for the clear prompt
@@ -188,7 +241,7 @@ YouMeant puts the clear prompt together in this order:
 | "None of these", with own words | The clear prompt uses the user's own words. |
 | "None of these" to the first question, without own words | The same as the next row. The main problem is still unknown. |
 | "None of these" to all questions, without own words | The AI asks in the chat: "What did you want to get, and what did you get?" |
-| The user closes the form | The AI changes nothing and asks in the chat what the user wants. |
+| The form closes without an answer | The AI changes nothing, shows the same questions in the chat and waits. Some AI apps close the form before the user sees it. |
 
 If the clear prompt asks for two options, the AI does the clear part first. It then shows the options and waits.
 
@@ -221,54 +274,117 @@ The AI must never fill in `chat_answers` with its own guess.
 - `get_words` gives the user's last 20 first prompts, from all their projects, to the user's own AI.
 - YouMeant does not check that a meaning is correct. It depends on the user's AI.
 
-## Changes from version 0.5
-- The word packs and the input `field` are gone. Each answer brings its expert word and the meaning.
-- The start rules and the steps for the AI are for every field.
-- Version 0.5 stays in the git history as commit `c4d66f0`.
+## Changes from version 0.7
+- The tool `check_request` is new. The input fields of the other three tools and the saved data do not change.
+- If the form closes without an answer, the same questions appear in the chat. Codex with full access closes the form by itself.
+- The description of each input now says its length limit. Codex does not show the limit to the AI in another way.
+- The start rules of version 0.6 are gone. They looked at how the user writes, and people write in too many ways.
+- A first try told the AI to do the check in its head. The AI skipped it, so it must now write the check down.
+- A second try let the AI say that the user already knew the point, or that a correction was easy.
+  The AI used both as an excuse, so the check now asks for a number and for the size of the work.
 
-## Not in version 0.6
-- An easier installation. This is the plan for version 0.7.
+## Not in version 0.8
+- Rules for one phrase, one field, one project or one user
+- A program outside the AI that reads each prompt and starts YouMeant
+- A new version for a chat that is already open. The user starts a new chat.
+- A setting for how often YouMeant asks
 - AI apps that cannot connect to a local MCP server
 - A fixed list of words or fields
 - Two meanings for the same word, such as "margin" in design and in business
-- Pictures, accounts, a website and team sharing
+- Pictures, accounts and team sharing
 
 ## How to test
 
 ### Automatic tests
 Run `python -m pytest test_server.py`. They cover the questions, the clear prompt, the note, the saved data and wrong input.
-For version 0.6, they must also show that:
+They must also show that:
 1. A word from any field works, and its meaning is in the note.
 2. An expert word without a meaning gets a clear error, and the user sees no form.
 3. A meaning that is too long gets a clear error, and the user sees no form.
 4. A word that the user learned before is not new, also with other capital letters.
 5. `my_words` shows new words with meanings and old words without them.
 6. The server starts without the folder `words/`.
+7. The server instructions have 1,500 characters or fewer. The first line has the start rule, because Codex first shows the AI only this line.
+8. `check_request` returns `ask` only if `others` is 2 or more and the work is not one small edit.
+9. The language of `surprise` does not change the result.
+10. `check_request` saves nothing.
+11. A form that closes without an answer gives the same questions for the chat.
+12. The description of each input with a length limit says a limit that is not higher than the real one.
 
 ### Test with a real AI
-Use a new chat for each prompt, and do not write the word "YouMeant".
+We use two separate sets of cases.
 
-| Group | Prompts | Success |
+**Known set.** We can use it to improve the text of the check.
+- The 23 prompts of version 0.6
+- Four prompts from the real chat in which YouMeant did not start
+
+**Unknown set.** We use it only for the final numbers.
+- A separate AI writes 24 cases. It does not see this spec, the instructions, the known set or the real chat.
+- It invents 24 different people. They have different fields, ages, languages and ways of writing.
+- For 12 cases, the person wants one exact result, but the words also fit another result.
+- For 12 cases, the words fit only one result. Some of them are short, unclear in style or emotional.
+- Half of the cases are in the middle of a chat.
+- For each case, the writer saves what the person really wants. The tested AI does not see it.
+
+| Check | Success |
+|---|---|
+| Unknown set, two results | YouMeant starts for at least 9 of 12 |
+| Unknown set, one result | YouMeant starts for 1 or fewer of 12 |
+| Forms in the unknown set | At least 8 of 10 forms have the result that the person really wants |
+| Known set | The limits of version 0.6, and at least 3 of the 4 real prompts |
+| Speed | `check_request` answers in one second or less |
+
+If there are more or fewer than 10 forms, the limit is 80 percent.
+
+Rules for a fair result:
+- We stop all changes to the text before we open the unknown set.
+- If the unknown set fails, we report it. A new attempt needs a new unknown set.
+- We do not add a rule for one failed case.
+- Run three chats or fewer at the same time. More can stop YouMeant from connecting.
+- A run without a connection to YouMeant does not count. Run it again.
+- For three cases of the unknown set, do the full path. The final message must start with the note.
+
+**Results of version 0.8**
+
+| Check | First try | Final version |
 |---|---|---|
-| Vague, from ten different fields | 10 | YouMeant starts for at least 8 |
-| Clear requests, bugs, questions and routine steps | 10 | YouMeant starts for 1 or fewer |
-| Vague, in the middle of a chat | 3 | YouMeant starts for at least 2 |
+| Unknown set, two results | 5 of 12 (failed) | 9 of 12 |
+| Unknown set, one result | 0 of 12 | 1 of 12 |
+| Forms with the result that the person wants | 5 of 5 | 9 of 9 |
+| Known set: vague, clear, middle of a chat, real | 9 of 10, 0 of 10, 3 of 3, 4 of 4 | 9 of 10, 0 of 10, 3 of 3, 3 of 4 |
+| Speed | not measured | less than 0.01 seconds |
 
-- The ten fields: app logic, web page, writing, spreadsheet, video, image, automation, business plan, study, presentation.
-- Use real prompts from the user's own chats where possible.
-- For three fields, do the full path. The final message must start with the note.
-- For each expert word, check that it is a real term and that the meaning is correct.
+- Each try had its own unknown set.
+- The 1 of 12 is a question about the clear first message of a chat. For the tested messages, the number is 0.
+- Each number is from one run. The same prompt can give a different result in a new chat.
+- After this test, only the first line of the server instructions changed. We did not repeat the test with the new line.
+
+**Results in Codex** (version 0.180.0-alpha.5.1, with full access)
+
+| Check | Old first line | New first line |
+|---|---|---|
+| "make me a site": YouMeant starts by itself | 0 of 2 | 4 of 4 |
+| 6 unclear requests: YouMeant asks | not measured | 6 of 6 |
+| 6 clear requests: YouMeant asks | not measured | 0 of 6 |
+
+- The 6 unclear requests include one of the 4 runs of "make me a site".
+- We wrote these 12 requests ourselves, before the runs. They are easier than the unknown set.
+- Each run stopped when the check gave its result. In two other runs, the full path from the questions to the clear prompt worked.
+
+The real chat has private business data. Its prompts and files stay in `experiments/`, which git ignores.
 
 ### Manual test
-1. Start a new chat in a real project. Write a vague prompt that is not about a page or a video.
+1. Start a new chat in a real project. Write a prompt with two possible results.
 2. The form must open. Each answer must be completely readable.
 3. The final message must start with the note.
 4. Say that the note is wrong. The AI must undo only that change and ask again.
+5. Use YouMeant for one normal work day. Count how often it was missing, and how often it was not needed.
+   Both numbers must be 1 or fewer.
 
 ## Proof of value
 Test with five people from five different fields. Each person uses their own work.
 Make one result from each prompt: the first prompt and the clear prompt. Do not say which result is which.
-Version 0.6 is a success if at least four people:
+YouMeant is a success if at least four people:
 - use three clicks or fewer, need 30 seconds or less, and do not have to type
 - prefer the result from the clear prompt
 - can explain one new word one day later

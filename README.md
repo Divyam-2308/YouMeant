@@ -21,15 +21,18 @@ YouMeant is a small [MCP](https://modelcontextprotocol.io) server that fixes the
 
 ## Does it start at the right time?
 
-A tool that asks too often is worse than no tool. I tested the start rules with a real AI:
+A tool that asks too often is worse than no tool. Before the AI makes something, it writes down how you could be surprised. YouMeant then decides if it must ask. I tested this with a real AI:
 
 | Prompts | YouMeant started | Goal |
 |---|---|---|
-| 10 vague prompts, from ten fields | **9 of 10** | 8 or more |
-| 3 vague prompts, in the middle of a chat | **3 of 3** | 2 or more |
-| 10 clear requests, bugs, questions and routine steps | **0 of 10** | 1 or fewer |
+| 12 requests that fit two different results | **9 of 12** | 9 or more |
+| 12 requests that fit only one result | **1 of 12** | 1 or fewer |
 
-This is a small trial. I made the start rules clearer during it, and 8 of the 12 correct starts are from before that change.
+A separate AI wrote these 24 cases: 24 people, 24 fields and several languages. I locked the rules before I opened them.
+All 9 forms had the answer that the person really wanted.
+An earlier version failed the same kind of test with 5 of 12. I then changed the rules and used 24 new cases.
+This is a small trial with one run for each case, so expect it to miss about one unclear request in four.
+After this test, I changed the first line of the instructions, because Codex did not start YouMeant. In Codex, it then asked for 6 of 6 unclear requests and 0 of 6 clear ones. I wrote those 12 requests myself.
 A test with five people is planned but not done.
 
 ## Design decisions
@@ -38,9 +41,9 @@ A test with five people is planned but not done.
 - **The note comes last.** In tests, the AI skipped a note before the work in every run. A template for the final message solved it.
 - **Bad questions never reach the user.** The server refuses a question with too many answers, a word without a meaning, or an answer that is too long for the form.
 - **"I am not sure" is a real answer.** The AI then shows two options and waits. It does not guess.
-- **No form? It still works.** If the AI app cannot show a form, the same questions appear in the chat.
+- **No form? It still works.** If the AI app cannot show a form, or closes it by itself, the same questions appear in the chat.
 
-[SPEC.md](SPEC.md) has the full product spec. The server is one file, [server.py](server.py), with 66 automatic tests in [test_server.py](test_server.py).
+[SPEC.md](SPEC.md) has the full product spec. The server is one file, [server.py](server.py), with 87 automatic tests in [test_server.py](test_server.py).
 
 ## Try it
 
@@ -90,7 +93,7 @@ YouMeant saves your first prompts and the words you learned in `~/.youmeant/tast
 
 ## Known limits
 
-- Installation needs a terminal. An easier way is the plan for version 0.7.
+- Installation needs a terminal.
 - Fixed texts, such as "I am not sure", are always in English.
 - YouMeant does not check that the meaning of a word is correct. It depends on your AI.
 

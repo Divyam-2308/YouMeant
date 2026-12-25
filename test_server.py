@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import sys
 
@@ -112,6 +113,23 @@ async def test_longest_label_and_longest_meaning_are_accepted():
     assert f"**New word:** tone. {'m' * 120}\n" in note
 
 
+def test_start_rule_is_short_and_has_its_limits():
+    text = server.mcp.instructions
+    assert len(text) <= 1500  # some AI apps cut off longer texts
+    assert text.splitlines()[0].startswith("Call check_request before")  # Codex first shows only this line
+    for part in ("call check_request one time", "also if you feel sure", "Do not call it for a fact", "wants no questions",
+                 "answers your question or picks your option", "once for one request", "do the check again"):
+        assert part in text
+
+
+@pytest.mark.parametrize("others, small_edit, result", [
+    (10, False, "ask"), (2, False, "ask"), (1, False, "work"), (0, False, "work"), (10, True, "work"), (0, True, "work")])
+@pytest.mark.parametrize("surprise", ["Some websites stay blank.", "Einige Seiten bleiben leer.", "none"])  # the language does not matter
+def test_check_asks_only_for_a_real_doubt_that_is_not_a_small_edit(surprise, others, small_edit, result):
+    assert server.check_request("A page with previews.", surprise, others, small_edit)["next"] == result
+    assert not server.TASTE.exists()  # the check saves nothing
+
+
 def test_get_words_gives_the_steps_and_the_last_20_entries():
     entries = [{"date": "2026-12-25", "said": str(n), "words": [{"name": "tone", "means": "The feeling."}]} for n in range(21)]
     server.save_entries([*entries, {"date": "2026-12-25", "said": "no word", "words": []}, {"date": "2026-10-01", "said": "old", "picked": None}])
@@ -171,8 +189,8 @@ async def test_own_words_are_in_the_prompt_without_changes():
     (accept(server.NONE, server.NONE), "none", "What did you want to get, and what did you get?"),
     (accept(server.NONE, "One clear sign"), "none", "What did you want to get, and what did you get?"),
     (accept(server.NONE, server.NOT_SURE), "none", "What did you want to get, and what did you get?"),
-    (ElicitResult(action="decline"), "closed", "Ask in the chat"),
-    (ElicitResult(action="cancel"), "closed", "Ask in the chat"),
+    (ElicitResult(action="decline"), "closed", "wait for the answers"),
+    (ElicitResult(action="cancel"), "closed", "wait for the answers"),
     (None, "ask_in_chat", "wait for the answers"),
 ])
 async def test_no_useful_answer_never_starts_a_change(answer, status, text):
@@ -180,6 +198,32 @@ async def test_no_useful_answer_never_starts_a_change(answer, status, text):
     assert result["status"] == status and text in result["instruction"] and "Change nothing" in result["instruction"]
     assert "chat_answers" in result["instruction"]  # the AI knows what to do with an answer in the chat
     assert "prompt" not in result and "final_message_template" not in result and server.load_entries() == []
+
+
+@pytest.mark.anyio
+async def test_closed_form_gives_the_questions_for_the_chat():
+    # Codex with full access declines the form before the user sees it.
+    closed = await reply(ElicitResult(action="decline"))
+    assert closed["questions"] == (await reply(None))["questions"] and "do not say that the user closed it" in closed["instruction"]
+
+
+@pytest.mark.anyio
+async def test_each_length_limit_is_in_the_description():
+    def limits(node):
+        if isinstance(node, dict):
+            if "maxLength" in node:
+                yield node["maxLength"], node["description"]
+            node = list(node.values())
+        if isinstance(node, list):
+            for part in node:
+                yield from limits(part)
+
+    async with Client(server.mcp) as ai:
+        found = [limit for t in (await ai.list_tools()).tools for limit in limits(t.input_schema)]
+    assert len(found) == 7
+    for limit, text in found:
+        said = re.search(r"(\d+) characters or fewer", text)
+        assert said and int(said[1]) <= limit, text
 
 
 @pytest.mark.anyio
@@ -305,7 +349,7 @@ async def test_works_over_mcp_like_a_real_ai_app(tmp_path):
     params = StdioServerParameters(command=sys.executable, args=[str(alone)], env={"YOUMEANT_HOME": str(tmp_path)})
     async with Client(params) as ai:
         tools = {t.name: set(t.input_schema["properties"]) for t in (await ai.list_tools()).tools}
-        assert tools == {"get_words": set(), "my_words": set(), "ask_meaning": {
+        assert tools == {"check_request": {"my_result", "surprise", "others", "small_edit"}, "get_words": set(), "my_words": set(), "ask_meaning": {
             "said", "start", "questions", "missing", "chat_answers", "wrong_before"}}
         args = {"said": SAID, "start": START, "questions": [MISTAKE], "missing": MISSING}
         asked = json.loads((await ai.call_tool("ask_meaning", args)).content[0].text)

@@ -25,13 +25,15 @@ MAX_LABEL = 45  # longer answers are cut off in the form of the Claude app
 
 STEPS = f"""How to help this user. They do not know the expert words of the field, so never ask them to use one.
 Your job is to make their prompt clear, not to improve other things. Change nothing in the work before ask_meaning returns 'ready'.
-If their request already says what to do and where, or they want no questions, do not ask: do the work.
+If only one result fits their words after you look, or they want no questions, do not ask: do the work.
 1. Look at the real work first. Do not ask about things that you can see there.
 2. Call ask_meaning with 1 or 2 short questions in plain words. Put the most likely answer first.
    Use 'earlier' for better answers: it shows which expert words the user's own words led to before.
    Use it only if it was the same kind of work. If one of its words fits, write it exactly the same.
    The first question finds the problem, or what the result must do.
    Ask a second question only if its answer changes the work, for example what must stay the same, who the result is for, or which mistake is worse.
+   If check_request returned 'ask', the first question is about the surprise.
+   Each answer is one result that the user can picture, not only a technique. If it has a clear disadvantage, say so. Do not repeat a result that the user refused.
    Make the answers different in kind, not versions of one idea. For an email: it sounds too stiff, the next step is not clear, the main point comes too late.
    Give an answer its expert word if there is one. At least one answer needs one.
    It is a term that people in the field really use, and the most common one. Never invent a word, and never use the name of a product, a file or a function.
@@ -41,13 +43,14 @@ If their request already says what to do and where, or they want no questions, d
 The user sees two forms or fewer for one request. A form after wrong_before does not count. Never answer a question for the user."""
 
 
+# Some AI apps, such as Codex, do not show max_length to the AI. So each description says a limit, a little lower than the real one.
 class Word(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str = Field(min_length=1, description=(
         "A term that people in the field really use, not a name that you invent. Examples: 'false positive', 'call to action', 'pivot table'"))
     means: str = Field(min_length=1, max_length=120, description=(
-        "One complete sentence in plain words, without other expert words. Example: 'The check says yes, but the true answer is no.'"))
+        "One complete sentence in plain words, without other expert words. 100 characters or fewer. Example: 'The check says yes, but the true answer is no.'"))
 
 
 class Answer(BaseModel):
@@ -59,7 +62,7 @@ class Answer(BaseModel):
     word: Word | None = Field(None, description="The expert word for this answer, if there is one")
     sentence: str = Field(min_length=1, max_length=300, description=(
         "The complete sentence for the clear prompt if the user picks this answer. It says what to do and where, contains the expert word, "
-        "and says in plain words what the user will get. "
+        "and says in plain words what the user will get. 250 characters or fewer. "
         "Example: 'Remove the duplicates from the customer sheet, so each customer is there only once.'"))
 
     @property
@@ -74,9 +77,9 @@ class Answer(BaseModel):
 class Question(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
-    question: str = Field(min_length=1, max_length=60, description="A short question in plain words. Example: 'What feels wrong in the email?'")
+    question: str = Field(min_length=1, max_length=60, description="A short question in plain words. 50 characters or fewer. Example: 'What feels wrong in the email?'")
     topic: str = Field(min_length=1, max_length=80, description=(
-        "What the question is about. It must fit after 'I am not sure about'. Example: 'how the app should decide'"))
+        "What the question is about. It must fit after 'I am not sure about'. 60 characters or fewer. Example: 'how the app should decide'"))
     answers: list[Answer] = Field(description=f"2 or 3 answers. '{NOT_SURE}' and '{NONE}' are added for you.")
 
     @property
@@ -87,7 +90,7 @@ class Question(BaseModel):
 class ChatAnswers(BaseModel):
     picked: list[str] = Field(description=(
         f"The user's answer to each question, in order. Copy the answer text with its word in parentheses, or '{NOT_SURE}' or '{NONE}'."))
-    more: str = Field("", max_length=2000, description="What the user added in their own words")
+    more: str = Field("", max_length=2000, description="What the user added in their own words. 2000 characters or fewer.")
 
 
 LOCK = threading.Lock()
@@ -144,27 +147,41 @@ ANSWER_IN_CHAT = (" Then call ask_meaning again with the same questions and thei
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 
-mcp = MCPServer("youmeant", instructions="""Use youmeant to turn a vague prompt into a clear one before you do the work, in any field.
-Start it by yourself, at any point in a chat, only if all three are true:
-1. You can only guess the meaning. The prompt, the chat and the project do not say it. A good guess is not enough.
-2. The possible meanings lead to clearly different results.
-3. The user describes a feeling, a wish or a goal and does not name the exact thing, or asks for new work without the details that decide the result.
-Examples: 'this email sounds weird', 'my sheet is a mess', 'the app should spot fake reviews', 'make the video less boring'.
-Do not start it if:
-- the request already says what to do and where
-- the user reports a bug that you can investigate
-- the user asks a question and wants an answer, not work
-- the request is a routine step, such as commit, push, run or test
-- the user answers your question, or picks an option that you gave
-- the user wants no questions
-If you are not sure, do not start it. When it starts, ask with ask_meaning and not with questions of your own.
-Start with get_words, and change nothing before the user answers.
+# Codex first shows the AI only the first line, so the start rule must be there.
+mcp = MCPServer("youmeant", instructions="""Call check_request before you create or rewrite something, or give a plan or a recommendation, in any field: it finds out if you are about to guess what the user means.
+Before you create or rewrite something, or give a plan or a recommendation, call check_request one time, after you look at the real work. Call it for each new request, also in the middle of a chat, also if the request is long, detailed or in another language, and also if you feel sure: a wrong guess feels sure too.
+If it returns 'ask', start youmeant. If it returns 'work', do the work and do not ask.
+Do not call it for a fact, a bug that you can find, a routine step such as commit or test, or an edit for which the user gave the exact text or value.
+Do not start it if the user wants no questions, answers your question or picks your option. Start it once for one request, and not again after the user closed the form. If the user says that the result is wrong, do the check again.
+Ask with ask_meaning and not with questions of your own. Start with get_words, and change nothing before the user answers.
 Write your final message with the final_message_template that ask_meaning returns.""")
+
+
+@mcp.tool(title="Check the request", annotations=READ_ONLY)
+def check_request(
+        my_result: Annotated[str, Field(description="What the user gets if you follow your own reading. One concrete sentence.")],
+        surprise: Annotated[str, Field(description=(
+            "Imagine that the user sees my_result and says: 'That is not what I meant.' Write the most likely reason in one sentence. "
+            "Look in this order. 1. The same words also mean a different result: test each word and number that decides the result. "
+            "2. You decided something important for them. 3. Something will not work or will be missing, and they do not know it. "
+            "Also count what you plan to tell them only at the end."))],
+        others: Annotated[int, Field(ge=0, le=10, description=(
+            "Ten careful people get the same words and files, and cannot ask. How many of them make the other result from 'surprise'? A number from 0 to 10. "
+            "Count honestly: that you find your reading more likely does not make it 0. It is 0 if the user or a file already names this point and decides it."))],
+        small_edit: Annotated[bool, Field(description=(
+            "This is about the size of your work, not about how easy a correction is. True only if my_result is one small edit, such as one size, one name or one date. "
+            "False if you write, rewrite, calculate, sort or build something, or if you give a plan or advice."))]) -> dict:
+    """Call this before you create or rewrite something, or give a plan or a recommendation. It finds out if you are about to guess."""
+    if others >= 2 and not small_edit:  # one of ten is normal noise
+        return {"next": "ask", "instruction": (
+            "You are about to guess. Call get_words and then ask_meaning. The first question is about the surprise, "
+            "and its answers are the results that the user can choose from.")}
+    return {"next": "work", "instruction": "Do the work now. Do not ask."}
 
 
 @mcp.tool(title="Get earlier words", annotations=READ_ONLY)
 def get_words() -> dict:
-    """Start here when the user's request for work is vague, in any field.
+    """Start here when a request fits two clearly different results, in any field.
     Returns the steps to follow, and what the user's own words meant earlier."""
     return {"steps": STEPS, "earlier": [e for e in load_entries() if e.get("words", e.get("picked"))][-20:]}
 
@@ -208,13 +225,13 @@ def ask_user(said: str, start: str, questions: list[Question], missing: str,
 # Destructive: forget_wrong removes saved words.
 @mcp.tool(title="Ask what you mean", annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False))
 def ask_meaning(
-        said: Annotated[str, Field(description="The user's first prompt, exactly as they wrote it")],
+        said: Annotated[str, Field(description="The user's newest request, exactly as they wrote it")],
         start: Annotated[str, Field(max_length=300, description=(
-            "The first sentence of the clear prompt. Only things that the user said or that you saw in the work. "
+            "The first sentence of the clear prompt. Only things that the user said or that you saw in the work. 250 characters or fewer. "
             "Example: 'Change only this in the email to the customer.' or 'Build the check that decides if a review is fake.'"))],
         questions: list[Question],
         missing: Annotated[str, Field(max_length=120, description=(
-            "What the first prompt lacked, to fit after 'Next time, add:'. Describe the prompt and do not judge the user. "
+            "What the first prompt lacked, to fit after 'Next time, add:'. Describe the prompt and do not judge the user. 100 characters or fewer. "
             "Example: 'what feels wrong and how it should feel.'"))],
         answer: Annotated[ElicitationResult[BaseModel], Resolve(ask_user)],
         chat_answers: Annotated[ChatAnswers | None, Field(description=(
@@ -226,16 +243,17 @@ def ask_meaning(
         asks_in_chat = not chat_answers and isinstance(answer, AcceptedElicitation) and answer.data is None
         if wrong_before and not asks_in_chat:  # the same call comes again with chat_answers
             forget_wrong(said)
+        in_chat = "\n".join(line for n, q in enumerate(questions, 1)
+                            for line in (f"{n}. {q.question}", *(f"   {letter}) {label}" for letter, label in zip("abcde", q.labels))))
         if chat_answers:
             picked, more = chat_answers.picked, chat_answers.more.strip()
         elif not isinstance(answer, AcceptedElicitation):
-            return {"status": "closed", "instruction": (
-                "The user closed the questions. Change nothing. Ask in the chat what they want. "
-                "If you list problems, keep each expert word in parentheses, so the user learns it." + ANSWER_IN_CHAT)}
+            # Codex with full access declines the form itself, and the answer looks the same as from a user.
+            return {"status": "closed", "questions": in_chat, "instruction": (
+                "The form closed without an answer. Some AI apps close it before the user sees it, so do not say that the user closed it. "
+                "Change nothing. Show these questions to the user in the chat and wait for the answers." + ANSWER_IN_CHAT)}
         elif asks_in_chat:
-            lines = [line for n, q in enumerate(questions, 1)
-                     for line in (f"{n}. {q.question}", *(f"   {letter}) {label}" for letter, label in zip("abcde", q.labels)))]
-            return {"status": "ask_in_chat", "questions": "\n".join(lines), "instruction": (
+            return {"status": "ask_in_chat", "questions": in_chat, "instruction": (
                 "Change nothing. Show these questions to the user and wait for the answers. "
                 "Then call ask_meaning again with the same questions and the user's answers in chat_answers. "
                 "Keep wrong_before as it was in this call.")}

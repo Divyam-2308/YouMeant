@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "youmeant",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Turn a vague prompt into a clear one, and learn the expert words.",
   "author": { "name": "Divyam Jain", "url": "https://github.com/Divyam-2308" },
   "homepage": "https://divyam-2308.github.io/YouMeant/",
