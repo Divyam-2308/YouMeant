@@ -41,11 +41,21 @@ PAGE.feed((ROOT / "docs" / "index.html").read_text(encoding="utf-8"))
 
 
 def test_connect_buttons():
-    cursor, vscode = PAGE.links
+    _, cursor, vscode, _ = PAGE.links
     query = parse_qs(urlsplit(cursor).query)
     assert query["name"] == ["youmeant"]
     assert json.loads(base64.b64decode(query["config"][0], validate=True)) == {"command": "uvx", "args": ARGS}
     assert json.loads(unquote(vscode.removeprefix("vscode:mcp/install?"))) == {"name": "youmeant", "command": "uvx", "args": ARGS}
+
+
+def test_message_buttons():
+    commands = [b for b in PAGE.blocks if not b.startswith("{")]
+    for link, start, command in [(PAGE.links[0], "claude-cli://open?q=", commands[0]), (PAGE.links[3], "codex://new?prompt=", commands[1])]:
+        assert link.startswith(start) and "+" not in link  # these tools may not read "+" as a space
+        message = unquote(link.removeprefix(start))
+        assert len(message) < 5000  # the limit of Claude Code
+        assert command in message.splitlines()[2]
+        assert "ask me first" in message
 
 
 def test_commands_and_json():
