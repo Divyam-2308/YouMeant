@@ -99,4 +99,10 @@ YouMeant saves your first prompts and the words you learned in `~/.youmeant/tast
 
 ## License
 
-[MIT](LICENSE)
+Copyright (c) 2026 Divyam Jain. YouMeant uses the [PolyForm Strict License 1.0.0](LICENSE).
+
+- You can use YouMeant for free for personal and other noncommercial purposes.
+- You cannot change it, share copies of it, publish it under another name, or sell it.
+- For work in a company, or for any other use, [ask me first](https://github.com/Divyam-2308/YouMeant/issues).
+
+The [license](LICENSE) has the exact terms. Versions before this change used the MIT license.
