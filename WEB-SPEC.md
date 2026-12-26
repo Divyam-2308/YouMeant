@@ -37,8 +37,11 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 - The page does not claim users or partners that YouMeant does not have.
 
 ### 2. Try an example
-- The visitor sees a vague prompt and the question that YouMeant asks.
-- The visitor clicks an answer. The page shows the clear prompt and the new word.
+- The example shows the question of version 0.8: add to it, or make a separate one?
+- The first sentence says what the project already has: an invoice app.
+- The visitor sees a prompt for a new tool and the question that YouMeant asks. The question has the mark "YouMeant asks".
+- The visitor clicks an answer. The page shows the YouMeant note with the clear prompt and the new word.
+- YouMeant 0.8 must accept the question and return the same clear prompt. `test_page.py` checks this.
 - The example runs in the page. It sends nothing.
 
 ### 3. Connect

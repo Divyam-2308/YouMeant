@@ -86,16 +86,17 @@
   .demo { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 5vw, 72px); margin-top: 44px; align-items: start; }
   .said { width: fit-content; max-width: 100%; margin-bottom: 28px; padding: 14px 24px 12px; border-radius: 20px 20px 20px 4px; background: var(--deep); color: #fff; font-size: 27px; line-height: 1.1; }
   .demo legend { padding: 0; margin-bottom: 14px; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
+  .asks { display: block; margin: 0 0 6px; color: var(--deep); font-size: 15px; font-weight: 600; letter-spacing: 0; }
   .demo label { display: block; margin-top: 10px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
   .demo label:hover { border-color: var(--deep); }
   .demo input:checked + label { border-color: var(--deep); background: var(--quiet); box-shadow: inset 0 0 0 1px var(--deep); }
   .note { min-height: 330px; padding: clamp(22px, 3vw, 34px); border-radius: 16px; background: var(--quiet); }
   .note > div { display: none; }
   .note h3 { margin: 22px 0 4px; font-size: 15px; letter-spacing: 0; }
-  .note h3:first-child { margin-top: 0; }
+  .note h3:first-child, .note .asks + h3 { margin-top: 0; }
   .note .hint { display: block; color: var(--soft); }
   .demo:has(input:checked) .hint { display: none; }
-  .demo:has(#a-good:checked) .r-good, .demo:has(#a-miss:checked) .r-miss, .demo:has(#a-unsure:checked) .r-unsure { display: block; animation: rise .35s ease-out; }
+  .demo:has(#a-add:checked) .r-add, .demo:has(#a-new:checked) .r-new, .demo:has(#a-unsure:checked) .r-unsure { display: block; animation: rise .35s ease-out; }
   @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 
   /* Connect */
@@ -200,34 +201,36 @@
   <main>
     <section id="example" class="wrap">
       <h2>One click instead of a wrong guess</h2>
-      <p class="lead">This prompt can mean two different apps. Answer the question and see what your AI would get.</p>
+      <p class="lead">This project already has an invoice app. Should the new tool go inside it, or next to it? Answer the question and see what your AI would get.</p>
       <div class="demo">
         <div>
-          <p class="said hand">The app should check if a business website is outdated.</p>
+          <p class="said hand">Make a tool that reminds customers to pay.</p>
           <fieldset>
-            <legend>Which mistake is worse?</legend>
-            <input class="pick" type="radio" name="a" id="a-good"><label for="a-good">Calling a good site outdated (false positive)</label>
-            <input class="pick" type="radio" name="a" id="a-miss"><label for="a-miss">Missing an outdated site (false negative)</label>
+            <legend><span class="asks">YouMeant asks</span> Where should the reminders go?</legend>
+            <input class="pick" type="radio" name="a" id="a-add"><label for="a-add">Inside my invoice app (integration)</label>
+            <input class="pick" type="radio" name="a" id="a-new"><label for="a-new">A separate new tool (standalone tool)</label>
             <input class="pick" type="radio" name="a" id="a-unsure"><label for="a-unsure">I am not sure</label>
           </fieldset>
         </div>
         <div class="note" aria-live="polite">
           <p class="hint">Pick an answer. The clear prompt appears here.</p>
-          <div class="r-good">
+          <div class="r-add">
+            <p class="asks">YouMeant note</p>
             <h3>I understood</h3>
-            <p>Build the check that decides if a business website is outdated. <mark>Avoid false positives: if the result is not clear, do not call the site outdated.</mark></p>
+            <p>Build reminders for customers who have not paid. <mark>Make them an integration in my invoice app, so they use the invoices that are already there.</mark></p>
             <h3>New word</h3>
-            <p><strong>False positive.</strong> The check says yes, but the true answer is no.</p>
+            <p><strong>Integration.</strong> The new part works inside a tool that you already have.</p>
             <h3>Next time, add</h3>
-            <p>Which mistake is worse.</p>
+            <p>Where the new tool belongs.</p>
           </div>
-          <div class="r-miss">
+          <div class="r-new">
+            <p class="asks">YouMeant note</p>
             <h3>I understood</h3>
-            <p>Build the check that decides if a business website is outdated. <mark>Avoid false negatives: if the result is not clear, mark the site so a person can look at it.</mark></p>
+            <p>Build reminders for customers who have not paid. <mark>Make a standalone tool that runs alone and changes nothing in my invoice app.</mark></p>
             <h3>New word</h3>
-            <p><strong>False negative.</strong> The check says no, but the true answer is yes.</p>
+            <p><strong>Standalone tool.</strong> A tool that works alone, without your other tools.</p>
             <h3>Next time, add</h3>
-            <p>Which mistake is worse.</p>
+            <p>Where the new tool belongs.</p>
           </div>
           <div class="r-unsure">
             <h3>That is a real answer too</h3>
