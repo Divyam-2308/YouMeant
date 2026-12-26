@@ -2,7 +2,7 @@
 
 **Say it in your own words. Your AI asks what you mean, and you learn the expert word.**
 
-![You write "The app should check if a business website is outdated". YouMeant asks which mistake is worse. You pick "Calling a good site outdated (false positive)". Your AI does the work, then shows the clear prompt and the meaning of "false positive".](docs/how-it-works.svg)
+![Your project already has an invoice app. You write "Make a tool that reminds customers to pay". YouMeant asks where the reminders should go. You pick "Inside my invoice app (integration)". Your AI does the work, then shows the clear prompt and the meaning of "integration".](docs/how-it-works.svg)
 
 Many people know what they want from an AI, but not the expert words for it. They write a vague prompt, the AI guesses, and the result is often wrong.
 YouMeant is a small [MCP](https://modelcontextprotocol.io) server that fixes the prompt before the work starts. It works in every field: apps, writing, spreadsheets, video, business and more.

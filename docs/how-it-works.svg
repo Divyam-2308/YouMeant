@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 500" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#1d2733">
   <title id="t">How YouMeant works</title>
-  <desc id="d">The user writes: The app should check if a business website is outdated. YouMeant asks which mistake is worse. The user picks: calling a good site outdated, false positive. The AI does the work, then shows the clear prompt and the meaning of false positive.</desc>
+  <desc id="d">The user writes: Make a tool that reminds customers to pay. The project already has an invoice app. YouMeant asks where the reminders should go. The user picks: inside my invoice app, integration. The AI does the work, then shows the clear prompt and the meaning of integration.</desc>
   <rect width="880" height="500" rx="16" fill="#dfe8e6"/>
 
   <g font-size="13" font-weight="600" fill="#48605c">
@@ -9,44 +9,44 @@
     <text x="488" y="42">3. Your AI does the work and shows this note</text>
   </g>
 
-  <rect x="32" y="56" width="416" height="72" rx="14" fill="#1f4d47"/>
-  <g fill="#fff" font-size="16">
-    <text x="52" y="87">The app should check if a business</text>
-    <text x="52" y="110">website is outdated.</text>
-  </g>
+  <rect x="32" y="56" width="416" height="46" rx="14" fill="#1f4d47"/>
+  <text x="52" y="85" font-size="16" fill="#fff">Make a tool that reminds customers to pay.</text>
+  <text x="52" y="124" font-size="14" fill="#48605c">Your project already has an invoice app.</text>
 
   <rect x="32" y="176" width="416" height="292" rx="14" fill="#fff"/>
-  <text x="52" y="210" font-size="17" font-weight="600">Which mistake is worse?</text>
-  <rect x="44" y="228" width="392" height="44" rx="8" fill="#eef4f3" stroke="#1f4d47" stroke-width="1.5"/>
-  <rect x="284" y="238" width="104" height="24" rx="3" fill="#ffd84d"/>
+  <text x="52" y="203" font-size="13" font-weight="600" fill="#1f4d47">YouMeant asks</text>
+  <text x="52" y="226" font-size="17" font-weight="600">Where should the reminders go?</text>
+  <rect x="44" y="240" width="392" height="44" rx="8" fill="#eef4f3" stroke="#1f4d47" stroke-width="1.5"/>
+  <rect x="236" y="250" width="90" height="24" rx="3" fill="#ffd84d"/>
   <g fill="none" stroke="#7d8f8c" stroke-width="1.5">
-    <circle cx="64" cy="250" r="7" stroke="#1f4d47"/>
-    <circle cx="64" cy="298" r="7"/>
-    <circle cx="64" cy="346" r="7"/>
-    <circle cx="64" cy="394" r="7"/>
+    <circle cx="64" cy="262" r="7" stroke="#1f4d47"/>
+    <circle cx="64" cy="308" r="7"/>
+    <circle cx="64" cy="354" r="7"/>
+    <circle cx="64" cy="400" r="7"/>
   </g>
-  <circle cx="64" cy="250" r="3.5" fill="#1f4d47"/>
-  <text x="82" y="255">Calling a good site outdated</text>
-  <text x="336" y="255" text-anchor="middle">(false positive)</text>
-  <text x="82" y="303">Missing an outdated site (false negative)</text>
-  <text x="82" y="351">I am not sure</text>
-  <text x="82" y="399">None of these</text>
-  <text x="52" y="444" font-size="14" fill="#5c6b69">Anything to add? (optional)</text>
+  <circle cx="64" cy="262" r="3.5" fill="#1f4d47"/>
+  <text x="82" y="267">Inside my invoice app</text>
+  <text x="281" y="267" text-anchor="middle">(integration)</text>
+  <text x="82" y="313">A separate new tool (standalone tool)</text>
+  <text x="82" y="359">I am not sure</text>
+  <text x="82" y="405">None of these</text>
+  <text x="52" y="446" font-size="14" fill="#5c6b69">Anything to add? (optional)</text>
 
   <rect x="488" y="56" width="360" height="412" rx="14" fill="#fff"/>
-  <text x="510" y="92" font-weight="700">I understood</text>
-  <text x="510" y="118">Build the check that decides if a business</text>
-  <text x="510" y="141">website is outdated. Avoid false positives:</text>
-  <text x="510" y="164">if the result is not clear, do not call the</text>
-  <text x="510" y="187">site outdated.</text>
-  <path d="M510 212H826M510 338H826M510 406H826" stroke="#dfe8e6" stroke-width="1.5"/>
-  <text x="510" y="242" font-weight="700">New word</text>
-  <rect x="504" y="254" width="104" height="24" rx="3" fill="#ffd84d"/>
-  <text x="556" y="271" text-anchor="middle" font-weight="600">false positive</text>
-  <text x="510" y="300">The check says yes, but the true answer</text>
-  <text x="510" y="320">is no.</text>
-  <text x="510" y="366" font-weight="700">Next time, add</text>
-  <text x="510" y="389">which mistake is worse.</text>
+  <text x="510" y="83" font-size="13" font-weight="600" fill="#1f4d47">YouMeant note</text>
+  <text x="510" y="109" font-weight="700">I understood</text>
+  <text x="510" y="133">Build reminders for customers who have not</text>
+  <text x="510" y="155">paid. Make them an integration in my</text>
+  <text x="510" y="177">invoice app, so they use the invoices that</text>
+  <text x="510" y="199">are already there.</text>
+  <path d="M510 218H826M510 340H826M510 406H826" stroke="#dfe8e6" stroke-width="1.5"/>
+  <text x="510" y="246" font-weight="700">New word</text>
+  <rect x="504" y="257" width="90" height="24" rx="3" fill="#ffd84d"/>
+  <text x="549" y="274" text-anchor="middle" font-weight="600">integration</text>
+  <text x="510" y="302">The new part works inside a tool that you</text>
+  <text x="510" y="322">already have.</text>
+  <text x="510" y="367" font-weight="700">Next time, add</text>
+  <text x="510" y="389">where the new tool belongs.</text>
   <text x="510" y="434" font-weight="700">Done</text>
   <text x="556" y="434" fill="#5c6b69">a summary of the finished work</text>
 </svg>
