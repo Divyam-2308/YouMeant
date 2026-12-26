@@ -59,7 +59,7 @@
   .btn.plain { background: #ffffffd9; color: var(--ink); }
   .btn.plain:hover { background: var(--quiet); }
   .bar .btn { min-height: 40px; padding: 0 18px; font-size: 14px; }
-  .pitch { flex: 1; display: grid; place-content: center; justify-items: center; text-align: center; padding: 40px 20px 24px; }
+  .pitch { flex: 1; display: grid; place-content: center; justify-items: center; text-align: center; padding: 24px 20px 12px; }
   .pitch h1 { font-size: clamp(38px, 6.4vw, 80px); }
   .pitch h1 span { display: block; }
   .pitch h1 .hand { font-size: 1.28em; line-height: .98; rotate: -2.5deg; color: var(--soft); }
@@ -67,7 +67,9 @@
   @keyframes swipe { from { background-size: 0 82%; } }
   .pitch p { max-width: 35em; margin: 24px 0 30px; color: var(--soft); font-size: 17px; text-wrap: pretty; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-  .tools { text-align: center; padding: 180px 20px 56px; font-size: 14px; color: var(--soft); }
+  .pitch .free { margin: 16px 0 0; font-size: 15px; }
+  .free b { color: var(--ink); font-weight: 500; }
+  .tools { text-align: center; padding: 164px 20px 56px; font-size: 14px; color: var(--soft); }
   .tools div { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 14px; }
   .tools a { position: relative; display: grid; place-content: center; width: 60px; height: 52px; border-radius: 12px; text-decoration: none; transition: translate .2s; }
   .tools img { display: block; width: 38px; height: 38px; }
@@ -179,6 +181,7 @@
       <h1><span class="hand">Say it your way.</span> <span>Get <mark>what you meant</mark>.</span></h1>
       <p>YouMeant works inside your coding tool. When your prompt is vague, it asks one or two quick questions. Then your AI starts with a clear prompt, and you learn the expert word.</p>
       <div class="row"><a class="btn" href="#connect">Connect your tool</a><a class="btn plain" href="#example">Try an example</a></div>
+      <p class="free"><b>No login required.</b> Just connect the AI coding tool you already use.</p>
     </div>
 
     <div class="tools">
