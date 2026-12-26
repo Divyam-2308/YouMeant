@@ -14,6 +14,7 @@ import server
 
 ROOT = Path(__file__).parent
 ARGS = ["--from", "git+https://github.com/Divyam-2308/YouMeant", "youmeant"]
+CLAUDE = f'claude mcp add --scope user youmeant "--" uvx {" ".join(ARGS)}'
 
 
 class Page(HTMLParser):
@@ -53,19 +54,22 @@ def test_connect_buttons():
 
 
 def test_message_buttons():
-    commands = [b for b in PAGE.blocks if not b.startswith("{")]
-    for link, start, command in [(PAGE.links[0], "claude-cli://open?q=", commands[0]), (PAGE.links[3], "codex://new?prompt=", commands[1])]:
+    codex = next(b for b in PAGE.blocks if b.startswith("codex "))
+    for link, start, command in [(PAGE.links[0], "claude://code/new?q=", CLAUDE), (PAGE.links[3], "codex://new?prompt=", codex)]:
         assert link.startswith(start) and "+" not in link  # these tools may not read "+" as a space
         message = unquote(link.removeprefix(start))
-        assert len(message) < 5000  # the limit of Claude Code
+        assert len(message) < 5000
         assert command in message.splitlines()[2]
         assert "ask me first" in message
+    guide = re.search(r"<pre data-message>(.*?)</pre>", HTML, re.S)[1]
+    assert guide == unquote(PAGE.links[0].partition("?q=")[2]).strip()  # the guide shows the message of the card
+    assert "claude-cli:" not in HTML and not any(b.startswith("claude ") for b in PAGE.blocks)  # no terminal for Claude Code
 
 
 def test_commands_and_json():
     commands = [b for b in PAGE.blocks if not b.startswith("{")]
     configs = [json.loads(b)["mcpServers"]["youmeant"] for b in PAGE.blocks if b.startswith("{")]
-    assert [c.split()[0] for c in commands] == ["claude", "codex", "agy", "devin"]
+    assert [c.split()[0] for c in commands] == ["codex", "agy", "devin"]
     assert all(c.split()[-3:] == ARGS and "uvx" in c.split() and "youmeant" in c.split()[:-1] for c in commands)
     assert len(configs) == 5
     assert all(c["command"] == "uvx" and c["args"] == ARGS for c in configs)
