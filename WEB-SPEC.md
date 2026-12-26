@@ -30,6 +30,7 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 - It does not use the colors or the typeface of that picture. See "The look of YouMeant".
 - Top bar: the name, links to the sections, and a "Connect" button.
 - Headline, one sentence of explanation, and two buttons: "Connect your tool" and "Try an example".
+- One line below the buttons: "No login required. Just connect the AI coding tool you already use."
 - A row shows the logos of the coding tools. A click on a logo goes to the cards in "Connect".
 - The name appears when the cursor or the keyboard focus is on a logo. Screen readers also read the name.
 - The logos are in `docs/icons`. They belong to their owners, and the page does not change them.
