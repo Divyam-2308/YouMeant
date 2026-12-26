@@ -56,7 +56,7 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 
 | Tool | How to connect | Other way |
 |---|---|---|
-| Claude Code | card with a ready message | one command |
+| Claude Code | card with a ready message | the same message to paste |
 | Cursor | card | JSON for `~/.cursor/mcp.json` |
 | VS Code | card | JSON for `~/.copilot/mcp-config.json` |
 | Codex | card with a ready message | one command |
@@ -64,10 +64,13 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 | Devin (was Windsurf) | one command | JSON for its config file |
 | Other tool | JSON | none |
 
-- The Claude Code card uses a `claude-cli://open` link. The Codex card uses a `codex://new` link.
+- The Claude Code card uses a `claude://code/new` link. It opens the Claude desktop app, not a terminal.
+- The Codex card uses a `codex://new` link.
 - These links open the tool with a message in the input box. The user reads the message and sends it.
 - The message tells the AI to check uv and git, to ask before it installs them, and to run the command of that tool.
-- The Claude Code link works only after the user has sent one message in a terminal. The Codex link needs the desktop app.
+- If the `claude` command is missing, Claude adds YouMeant to `~/.claude.json`. The desktop app reads this file.
+- The page shows no terminal command for Claude Code. The install guide shows the ready message with a "Copy" button.
+- The Claude Code link and the Codex link need the desktop app of that tool.
 - Commands use `"--"` with quotes. PowerShell removes `--` without quotes for tools that npm installed.
 - Each command and each JSON block has a "Copy" button. The button shows "Copied" after a click.
 - If the browser blocks the copy, the page selects the text and tells the user to press Ctrl+C.
@@ -108,5 +111,6 @@ The design shows what YouMeant does: a vague thought becomes a clear prompt.
 1. Run `python -m pytest`. The tests decode each "Add to" card and read each command and JSON block.
    All of them must start the same server.
 2. Start the package with `uvx` from the project folder. It must list three tools over MCP.
-3. Run the Claude Code, Antigravity and VS Code setup with temporary settings. Read the saved settings.
-4. Open the page at 1280 and 360 pixels. Use each card, each answer and the copy button.
+3. Open the Claude Code card. The desktop app must show the ready message in a new Code session. No terminal opens.
+4. Run the Claude Code, Antigravity and VS Code setup with temporary settings. Read the saved settings.
+5. Open the page at 1280 and 360 pixels. Use each card, each answer and the copy button.
