@@ -36,7 +36,25 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 - The logos are in `docs/icons`. They belong to their owners, and the page does not change them.
 - The page does not claim users or partners that YouMeant does not have.
 
-### 2. Try an example
+### 2. Watch it work
+- A short video shows YouMeant in a real coding tool. It is in its own section, above "Try an example".
+- The video is a recording of a real Claude Code session with YouMeant. No step is drawn or invented.
+- The project in the video is a small invoice app. The prompt is the same as in "Try an example".
+- The video shows four moments:
+  1. The user types the vague prompt.
+  2. YouMeant asks its question in a form.
+  3. The user picks an answer.
+  4. The YouMeant note shows the clear prompt and the new word.
+- The video is about 15 to 18 seconds long. It has no sound, and it starts again by itself.
+- The video plays only while it is on the screen.
+- The waiting time is cut, and some parts run faster. A line next to the video says this.
+- The video shows no name, no email address and no private folder.
+- The files are `docs/demo.mp4` and `docs/demo.jpg`. The picture shows before the video loads.
+- The video is 2 MB or smaller. It loads only when the visitor scrolls near it.
+- The video has controls, so the visitor can stop it.
+- If the user asks for less motion, the video does not start by itself.
+
+### 3. Try an example
 - The example shows the question of version 0.8: add to it, or make a separate one?
 - The first sentence says what the project already has: an invoice app.
 - The visitor sees a prompt for a new tool and the question that YouMeant asks. The question has the mark "YouMeant asks".
@@ -44,7 +62,7 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 - YouMeant 0.8 must accept the question and return the same clear prompt. `test_page.py` checks this.
 - The example runs in the page. It sends nothing.
 
-### 3. Connect
+### 4. Connect
 - The section starts with one card for each tool, as on the Framer MCP page. The card shows the logo, the name and one action.
 - "Add to [tool]" connects the tool with one click. Then the user confirms or sends the ready message.
 - "View install guide" opens the guide of that tool, lower on the page. These tools have no public install link for YouMeant.
@@ -77,7 +95,7 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 - Each command and each JSON block has a "Copy" button. The button shows "Copied" after a click.
 - If the browser blocks the copy, the page selects the text and tells the user to press Ctrl+C.
 
-### 4. Privacy
+### 5. Privacy
 - Say where the words are saved, and that the user's own AI also sees them.
 
 ## The look of YouMeant
@@ -116,3 +134,5 @@ The design shows what YouMeant does: a vague thought becomes a clear prompt.
 3. Open the Claude Code card and the Antigravity card. Each app must show the ready message. No terminal opens.
 4. Run the Claude Code, Antigravity and VS Code setup with temporary settings. Read the saved settings.
 5. Open the page at 1280 and 360 pixels. Use each card, each answer and the copy button.
+6. Scroll to the video at both widths. It must start by itself, repeat, and stop with its controls.
+7. Turn on "reduce motion" and load the page again. The video must show its picture and must not start.

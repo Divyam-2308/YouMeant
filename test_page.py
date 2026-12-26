@@ -77,6 +77,13 @@ def test_commands_and_json():
     assert all(c["command"] == "uvx" and c["args"] == ARGS for c in configs)
 
 
+def test_video():
+    video = re.search(r"<video (.*?)></video>", HTML)[1]
+    assert {"muted", "loop", "playsinline", "controls", 'preload="none"'} <= set(video.split()) and "autoplay" not in video
+    for name in re.findall(r'(?:src|poster)="(.*?)"', video):
+        assert 0 < (ROOT / "docs" / name).stat().st_size <= 2_000_000
+
+
 def test_package_starts_the_server():
     scripts = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
     assert EntryPoint("youmeant", scripts["youmeant"], "console_scripts").load() == server.mcp.run

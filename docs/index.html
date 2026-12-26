@@ -82,6 +82,11 @@
   fieldset { border: 0; padding: 0; min-width: 0; }
   .pick { position: absolute; opacity: 0; width: 1px; height: 1px; }
 
+  /* Video */
+  .watch { display: grid; grid-template-columns: 1fr 2fr; gap: clamp(28px, 4vw, 56px); align-items: center; padding-bottom: 0; }
+  .watch video { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 16px; background: #10211f; }
+  .watch small { display: block; margin-top: 18px; color: var(--soft); font-size: 14px; }
+
   /* Example */
   .demo { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 5vw, 72px); margin-top: 44px; align-items: start; }
   .said { width: fit-content; max-width: 100%; margin-bottom: 28px; padding: 14px 24px 12px; border-radius: 20px 20px 20px 4px; background: var(--deep); color: #fff; font-size: 27px; line-height: 1.1; }
@@ -143,7 +148,7 @@
   }
   @media (max-width: 760px) {
     .bar nav { display: none; }
-    .demo, .private { grid-template-columns: minmax(0, 1fr); }
+    .demo, .private, .watch { grid-template-columns: minmax(0, 1fr); }
     .note { min-height: 0; }
     .light.clear { width: 56%; opacity: .6; }
     .light.fog { width: 100%; height: 60%; }
@@ -199,6 +204,15 @@
   </header>
 
   <main>
+    <section id="watch" class="wrap watch">
+      <div>
+        <h2>Watch it work</h2>
+        <p class="lead">Claude Code gets a vague prompt. YouMeant asks two questions, and the user picks the answers. Claude does the work, then shows the clear prompt and the new words.</p>
+        <small>A real recording. The waiting time is cut, and some parts run faster.</small>
+      </div>
+      <video src="demo.mp4" poster="demo.jpg" width="1280" height="960" muted loop playsinline controls preload="none" aria-label="Recording of YouMeant in Claude Code, without sound"></video>
+    </section>
+
     <section id="example" class="wrap">
       <h2>One click instead of a wrong guess</h2>
       <p class="lead">This project already has an invoice app. Should the new tool go inside it, or next to it? Answer the question and see what your AI would get.</p>
@@ -478,6 +492,13 @@ If the agy command is missing, add the same server to mcpServers in ~/.gemini/co
     });
     hero.addEventListener("pointerleave", () => { movedAt = 0; });
     follow(1.15, 0, 1.7, 700); // one pass by itself when the page opens, also for phones
+  }
+
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) { // the video plays only while it is on the screen
+    new IntersectionObserver(([{ isIntersecting, target }]) => {
+      if (isIntersecting) target.play().catch(() => {}); // if the browser says no, the controls still work
+      else target.pause();
+    }, { threshold: .3 }).observe(document.querySelector(".watch video"));
   }
 
   for (const card of document.querySelectorAll('.cards a[href^="#"]')) // not every browser opens a closed guide by itself
