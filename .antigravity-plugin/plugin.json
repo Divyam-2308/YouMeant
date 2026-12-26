@@ -9,6 +9,6 @@
   "author": { "name": "Divyam Jain", "url": "https://github.com/Divyam-2308" },
   "homepage": "https://divyam-2308.github.io/YouMeant/",
   "repository": "https://github.com/Divyam-2308/YouMeant",
-  "license": "MIT",
+  "license": "LicenseRef-PolyForm-Strict-1.0.0",
   "keywords": ["prompt", "questions", "vocabulary", "learning"]
 }
