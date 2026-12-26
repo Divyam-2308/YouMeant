@@ -50,7 +50,7 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 - "View install guide" opens the guide of that tool, lower on the page. These tools have no public install link for YouMeant.
 - Wide screens show four cards in a row. Phones show one card in a row.
 - Below the cards there are three steps:
-  1. Install uv, if the user does not have it. In Claude Code and Codex, the AI does this after it asks.
+  1. Install uv, if the user does not have it. In Claude Code, Codex and Antigravity, the AI does this after it asks.
   2. The install guide has one closed part for each tool. It is also the help if a card does nothing.
   3. Open a new chat and write a vague prompt.
 
@@ -60,17 +60,19 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 | Cursor | card | JSON for `~/.cursor/mcp.json` |
 | VS Code | card | JSON for `~/.copilot/mcp-config.json` |
 | Codex | card with a ready message | one command |
-| Antigravity | one command | JSON for `~/.gemini/config/mcp_config.json` |
+| Antigravity | card with a ready message | the same message to paste, or JSON for `~/.gemini/config/mcp_config.json` |
 | Devin (was Windsurf) | one command | JSON for its config file |
 | Other tool | JSON | none |
 
 - The Claude Code card uses a `claude://code/new` link. It opens the Claude desktop app, not a terminal.
 - The Codex card uses a `codex://new` link.
+- The Antigravity card uses an `antigravity://open` link. It opens the Antigravity app, not Antigravity IDE. Both read the same settings file.
 - These links open the tool with a message in the input box. The user reads the message and sends it.
 - The message tells the AI to check uv and git, to ask before it installs them, and to run the command of that tool.
 - If the `claude` command is missing, Claude adds YouMeant to `~/.claude.json`. The desktop app reads this file.
-- The page shows no terminal command for Claude Code. The install guide shows the ready message with a "Copy" button.
-- The Claude Code link and the Codex link need the desktop app of that tool.
+- If the `agy` command is missing, Antigravity adds YouMeant to `~/.gemini/config/mcp_config.json`.
+- The page shows no terminal command for Claude Code and Antigravity. Their install guides show the ready message with a "Copy" button.
+- The links of Claude Code, Codex and Antigravity need the desktop app of that tool.
 - Commands use `"--"` with quotes. PowerShell removes `--` without quotes for tools that npm installed.
 - Each command and each JSON block has a "Copy" button. The button shows "Copied" after a click.
 - If the browser blocks the copy, the page selects the text and tells the user to press Ctrl+C.
@@ -111,6 +113,6 @@ The design shows what YouMeant does: a vague thought becomes a clear prompt.
 1. Run `python -m pytest`. The tests decode each "Add to" card and read each command and JSON block.
    All of them must start the same server.
 2. Start the package with `uvx` from the project folder. It must list three tools over MCP.
-3. Open the Claude Code card. The desktop app must show the ready message in a new Code session. No terminal opens.
+3. Open the Claude Code card and the Antigravity card. Each app must show the ready message. No terminal opens.
 4. Run the Claude Code, Antigravity and VS Code setup with temporary settings. Read the saved settings.
 5. Open the page at 1280 and 360 pixels. Use each card, each answer and the copy button.

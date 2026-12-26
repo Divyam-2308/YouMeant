@@ -14,6 +14,7 @@ import server
 
 ROOT = Path(__file__).parent
 ARGS = ["--from", "git+https://github.com/Divyam-2308/YouMeant", "youmeant"]
+AGY = f'agy mcp add youmeant "--" uvx {" ".join(ARGS)}'
 CLAUDE = f'claude mcp add --scope user youmeant "--" uvx {" ".join(ARGS)}'
 
 
@@ -46,7 +47,7 @@ PAGE.feed(HTML)
 
 
 def test_connect_buttons():
-    _, cursor, vscode, _ = PAGE.links
+    _, cursor, vscode, _, _ = PAGE.links
     query = parse_qs(urlsplit(cursor).query)
     assert query["name"] == ["youmeant"]
     assert json.loads(base64.b64decode(query["config"][0], validate=True)) == {"command": "uvx", "args": ARGS}
@@ -55,21 +56,22 @@ def test_connect_buttons():
 
 def test_message_buttons():
     codex = next(b for b in PAGE.blocks if b.startswith("codex "))
-    for link, start, command in [(PAGE.links[0], "claude://code/new?q=", CLAUDE), (PAGE.links[3], "codex://new?prompt=", codex)]:
+    for link, start, command in [(PAGE.links[0], "claude://code/new?q=", CLAUDE), (PAGE.links[3], "codex://new?prompt=", codex),
+                                 (PAGE.links[4], "antigravity://open?prompt=", AGY)]:
         assert link.startswith(start) and "+" not in link  # these tools may not read "+" as a space
         message = unquote(link.removeprefix(start))
         assert len(message) < 5000
         assert command in message.splitlines()[2]
         assert "ask me first" in message
-    guide = re.search(r"<pre data-message>(.*?)</pre>", HTML, re.S)[1]
-    assert guide == unquote(PAGE.links[0].partition("?q=")[2]).strip()  # the guide shows the message of the card
-    assert "claude-cli:" not in HTML and not any(b.startswith("claude ") for b in PAGE.blocks)  # no terminal for Claude Code
+    guides = re.findall(r"<pre data-message>(.*?)</pre>", HTML, re.S)
+    assert guides == [unquote(PAGE.links[n].partition("=")[2]).strip() for n in (0, 4)]  # each guide shows the message of its card
+    assert "claude-cli:" not in HTML and not any(b.startswith(("claude ", "agy ")) for b in PAGE.blocks)  # no terminal for these two
 
 
 def test_commands_and_json():
     commands = [b for b in PAGE.blocks if not b.startswith("{")]
     configs = [json.loads(b)["mcpServers"]["youmeant"] for b in PAGE.blocks if b.startswith("{")]
-    assert [c.split()[0] for c in commands] == ["codex", "agy", "devin"]
+    assert [c.split()[0] for c in commands] == ["codex", "devin"]
     assert all(c.split()[-3:] == ARGS and "uvx" in c.split() and "youmeant" in c.split()[:-1] for c in commands)
     assert len(configs) == 5
     assert all(c["command"] == "uvx" and c["args"] == ARGS for c in configs)

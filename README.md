@@ -88,7 +88,7 @@ On macOS and Linux, use `.venv/bin/python` in place of `.venv\Scripts\python`. I
 
 ## Known limits
 
-- Claude Code connects without a terminal only in the desktop app. Antigravity and Devin need a terminal or a settings file.
+- Claude Code and Antigravity connect without a terminal only in their desktop apps. Devin needs a terminal or a settings file.
 - Fixed texts, such as "I am not sure", are always in English.
 - YouMeant does not check that the meaning of a word is correct. It depends on your AI.
 
