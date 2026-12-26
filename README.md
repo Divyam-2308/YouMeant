@@ -47,33 +47,13 @@ A test with five people is planned but not done.
 
 ## Try it
 
-You need Python 3.11 or newer. These commands are for Windows PowerShell:
+1. Open [the YouMeant page](https://divyam-2308.github.io/YouMeant/#connect) and click "Add to Claude Code". The [Claude desktop app](https://claude.com/download) opens with a message that is ready.
+2. Read the message and send it. Claude connects YouMeant. If uv or git is missing, Claude asks you before it installs it.
+3. Quit the Claude app and open it again.
 
-```powershell
-git clone https://github.com/Divyam-2308/YouMeant.git
-cd YouMeant
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-```
-
-Keep the folder path short. On Windows, a very long path stops one library from loading.
-On macOS and Linux, use `.venv/bin/python` in place of `.venv\Scripts\python`. I tested only on Windows.
-
-Connect it to Claude Code:
-
-```powershell
-claude mcp add --scope user youmeant -- "$PWD\.venv\Scripts\python.exe" "$PWD\server.py"
-```
-
-For other AI apps that support MCP, add a local (stdio) server with the same program and the same file.
+You need no terminal and no Python setup. The same page has cards or a guide for Cursor, VS Code, Codex, Antigravity, Devin and other tools.
 
 Then start a new chat and write a prompt in your own words, for example "this email sounds weird, fix it" or "my customer sheet is a mess".
-
-Run the tests:
-
-```powershell
-.venv\Scripts\python -m pytest test_server.py
-```
 
 ## Use it as a plugin
 
@@ -91,9 +71,24 @@ uvx --from git+https://github.com/Divyam-2308/YouMeant youmeant
 
 YouMeant saves your first prompts and the words you learned in `~/.youmeant/taste.json`. YouMeant sends them nowhere, but your own AI sees them. Delete the file to remove them.
 
+## Run the tests
+
+You need Python 3.11 or newer. These commands are for Windows PowerShell:
+
+```powershell
+git clone https://github.com/Divyam-2308/YouMeant.git
+cd YouMeant
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pytest test_server.py
+```
+
+Keep the folder path short. On Windows, a very long path stops one library from loading.
+On macOS and Linux, use `.venv/bin/python` in place of `.venv\Scripts\python`. I tested only on Windows.
+
 ## Known limits
 
-- Installation needs a terminal.
+- Claude Code connects without a terminal only in the desktop app. Antigravity and Devin need a terminal or a settings file.
 - Fixed texts, such as "I am not sure", are always in English.
 - YouMeant does not check that the meaning of a word is correct. It depends on your AI.
 
