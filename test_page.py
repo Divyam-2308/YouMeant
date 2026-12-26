@@ -1,11 +1,14 @@
 """Every connect button, command and JSON block on the page must start the same server."""
 import base64
 import json
+import re
 import tomllib
 from html.parser import HTMLParser
 from importlib.metadata import EntryPoint
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
+
+import pytest
 
 import server
 
@@ -36,8 +39,9 @@ class Page(HTMLParser):
             self.blocks[-1] += data
 
 
+HTML = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
 PAGE = Page()
-PAGE.feed((ROOT / "docs" / "index.html").read_text(encoding="utf-8"))
+PAGE.feed(HTML)
 
 
 def test_connect_buttons():
@@ -70,3 +74,29 @@ def test_commands_and_json():
 def test_package_starts_the_server():
     scripts = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]
     assert EntryPoint("youmeant", scripts["youmeant"], "console_scripts").load() == server.mcp.run
+
+
+@pytest.mark.parametrize("pick", ["add", "new"])
+def test_example_is_what_youmeant_really_does(pick, tmp_path, monkeypatch):
+    """YouMeant must accept the question on the page and return the same note."""
+    monkeypatch.setattr(server, "TASTE", tmp_path / "taste.json")
+    text = lambda html: re.sub(r"<[^>]+>", "", html).strip()
+    demo = HTML[HTML.index('<div class="demo">'):HTML.index('<section id="connect"')]
+    question = text(re.search(r"<legend>.*?</span>(.*?)</legend>", demo)[1])
+    notes = {n: re.search(rf'<div class="r-{n}">(.*?)</div>', demo, re.S)[1] for n in ("add", "new")}
+    parts = {n: re.findall(r"<h3>.*?</h3>\s*<p>(.*?)</p>", note, re.S) for n, note in notes.items()}
+    labels = {n: re.search(rf'for="a-{n}">(.*?)</label>', demo)[1] for n in notes}
+    answers = []
+    for n, (understood, word, _) in parts.items():
+        name, means = re.fullmatch(r"<strong>(.*?)\.</strong> (.*)", word).groups()
+        shown, term = re.fullmatch(r"(.*) \((.*)\)", labels[n]).groups()
+        assert name.casefold() == term
+        answers.append(server.Answer(text=shown, word=server.Word(name=term, means=means), sentence=re.search("<mark>(.*?)</mark>", understood)[1]))
+    call = {"said": text(re.search(r'<p class="said hand">(.*?)</p>', demo)[0]), "start": text(parts[pick][0].split("<mark>")[0]),
+            "questions": [server.Question(question=question, topic="where the reminders belong", answers=answers)], "missing": parts[pick][2]}
+    chat = server.ChatAnswers(picked=[labels[pick]])
+    assert server.ask_user(**call, chat_answers=chat, ctx=None) is None  # an example that YouMeant refuses raises here
+    ready = server.ask_meaning(**call, answer=None, chat_answers=chat)
+    assert ready["status"] == "ready"
+    assert ready["prompt"] == text(parts[pick][0])
+    assert demo.count('class="asks">YouMeant asks<') == 1 and demo.count('class="asks">YouMeant note<') == 2
