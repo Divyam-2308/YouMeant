@@ -51,10 +51,11 @@ def test_openai_text_limits():
 
 
 def test_tool_titles_and_hints():
-    tools = {t.name: (t.title, t.annotations.read_only_hint, t.annotations.destructive_hint, t.annotations.open_world_hint)
+    tools = {t.name: (t.title, t.annotations.read_only_hint, t.annotations.destructive_hint,
+                      t.annotations.idempotent_hint, t.annotations.open_world_hint)
              for t in asyncio.run(server.mcp.list_tools())}
     assert tools == {
-        "check_request": ("Check the request", True, False, False),
-        "get_words": ("Get earlier words", True, False, False),
-        "ask_meaning": ("Ask what you mean", False, True, False),
-        "my_words": ("List my words", True, False, False)}
+        "check_request": ("Check the request", True, False, True, False),
+        "get_words": ("Get earlier words", True, False, True, False),
+        "ask_meaning": ("Ask what you mean", False, True, False, False),
+        "my_words": ("List my words", True, False, True, False)}
