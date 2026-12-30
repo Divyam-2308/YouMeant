@@ -27,7 +27,9 @@ MAX_LABEL = 45  # longer answers are cut off in the form of the Claude app
 STEPS = f"""How to help this user. They do not know the expert words of the field, so never ask them to use one.
 Your job is to make their prompt clear, not to improve other things. Change nothing in the work before ask_meaning returns 'ready'.
 If only one result fits their words after you look, or they want no questions, do not ask: do the work.
-1. Look at the real work first. Do not ask about things that you can see there.
+1. Read the whole chat and look at the real work first. Do not ask about things that you can see there.
+   The chat shows what words such as 'this', short forms and earlier decisions mean. Do not ask that again.
+   Each question and answer must be about the work that this chat is on now.
 2. Call ask_meaning with 1 or 2 short questions in plain words. Put the most likely answer first.
    Use 'earlier' for better answers: it shows which expert words the user's own words led to before.
    Use it only if it was the same kind of work. If one of its words fits, write it exactly the same.
@@ -150,9 +152,9 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_wo
 
 # Codex first shows the AI only the first line, so the start rule must be there.
 mcp = MCPServer("youmeant", instructions="""Call check_request before you create or rewrite something, or give a plan or a recommendation, in any field: it finds out if you are about to guess what the user means.
-Before you create or rewrite something, or give a plan or a recommendation, call check_request one time, after you look at the real work. Call it for each new request, also in the middle of a chat, also if the request is long, detailed or in another language, and also if you feel sure: a wrong guess feels sure too.
+Before you create or rewrite something, or give a plan or a recommendation, call check_request one time, after you read the chat and look at the real work. Call it for each new request, also in the middle of a chat, also if the request is long, detailed or in another language, and also if you feel sure: a wrong guess feels sure too.
 If it returns 'ask', start youmeant. If it returns 'work', do the work and do not ask.
-Do not call it for a fact, a bug that you can find, a routine step such as commit or test, or an edit for which the user gave the exact text or value.
+Do not call it for a fact, a bug that you can find, a routine step such as commit or test, how or when to do the work, or an edit for which the user gave the exact text or value.
 Do not start it if the user wants no questions, answers your question or picks your option. Start it once for one request, and not again after the user closed the form. If the user says that the result is wrong, do the check again.
 Ask with ask_meaning and not with questions of your own. Start with get_words, and change nothing before the user answers.
 Write your final message with the final_message_template that ask_meaning returns.""")
@@ -162,13 +164,15 @@ Write your final message with the final_message_template that ask_meaning return
 def check_request(
         my_result: Annotated[str, Field(description="What the user gets if you follow your own reading. One concrete sentence.")],
         surprise: Annotated[str, Field(description=(
-            "Imagine that the user sees my_result and says: 'That is not what I meant.' Write the most likely reason in one sentence. "
+            "First read the request with the whole chat and the work. A meaning that they already show is not a surprise. "
+            "Only a difference in what the user gets counts, not in how or when you work, such as now or in the background. "
+            "Then imagine that the user sees my_result and says: 'That is not what I meant.' Write the most likely reason in one sentence. "
             "Look in this order. 1. The same words also mean a different result: test each word and number that decides the result. "
             "2. You decided something important for them. 3. Something will not work or will be missing, and they do not know it. "
             "Also count what you plan to tell them only at the end."))],
         others: Annotated[int, Field(ge=0, le=10, description=(
-            "Ten careful people get the same words and files, and cannot ask. How many of them make the other result from 'surprise'? A number from 0 to 10. "
-            "Count honestly: that you find your reading more likely does not make it 0. It is 0 if the user or a file already names this point and decides it."))],
+            "Ten careful people get the same words, files and whole chat, and cannot ask. How many of them make the other result from 'surprise'? A number from 0 to 10. "
+            "Count honestly: that you find your reading more likely does not make it 0. It is 0 if the user, the chat or a file already names this point and decides it."))],
         small_edit: Annotated[bool, Field(description=(
             "This is about the size of your work, not about how easy a correction is. True only if my_result is one small edit, such as one size, one name or one date. "
             "False if you write, rewrite, calculate, sort or build something, or if you give a plan or advice."))],
@@ -237,7 +241,8 @@ def ask_user(said: str, start: str, questions: list[Question], missing: str,
 def ask_meaning(
         said: Annotated[str, Field(description="The user's newest request, exactly as they wrote it")],
         start: Annotated[str, Field(max_length=300, description=(
-            "The first sentence of the clear prompt. Only things that the user said or that you saw in the work. 250 characters or fewer. "
+            "The first sentence of the clear prompt. Only things that the user said in this chat or that you saw in the work. "
+            "Name the thing that words such as 'this' point to. 250 characters or fewer. "
             "Example: 'Change only this in the email to the customer.' or 'Build the check that decides if a review is fake.'"))],
         questions: list[Question],
         missing: Annotated[str, Field(max_length=120, description=(
