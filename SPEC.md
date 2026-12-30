@@ -39,16 +39,25 @@ There is one check for every request. There is no list of phrases, signs or fiel
 YouMeant asks only if a wrong guess costs the user more than one question.
 It looks at what can go wrong: what could make the user say "That is not what I meant"?
 
+### The chat decides first
+- The AI reads each request with the whole chat.
+- A meaning that the chat already shows is not a surprise, and the AI does not ask about it.
+  Examples: what "this" points to, a short form, or an earlier decision.
+- Each question and answer is about the work that the chat is on now.
+- YouMeant cannot read the chat. It gets only what the AI writes in the tool inputs.
+
+**Why:** users reported questions about words that their long chat already explained.
+
 ### The check: `check_request`
 The AI calls this tool before it creates or rewrites something, or gives a plan or a recommendation.
-It calls the tool after it looks at the real work. The user has to do nothing.
+It calls the tool after it reads the chat and looks at the real work. The user has to do nothing.
 It does this for each new request, also in the middle of a chat and in any language.
 
 | Input | Meaning |
 |---|---|
 | `my_result` | what the user gets if the AI follows its own reading |
 | `surprise` | the most likely reason why the user would say "That is not what I meant" |
-| `others` | a number from 0 to 10. Ten careful people get the same words and files. How many of them make the other result? |
+| `others` | a number from 0 to 10. Ten careful people get the same words, files and chat. How many of them make the other result? |
 | `small_edit` | true only if the work is one small edit, such as one size, one name or one date |
 | `similar` | the thing that the user already has and that does a part of the same job. Empty if there is none. |
 
@@ -67,7 +76,7 @@ What the AI plans to tell the user only at the end is also a surprise.
 | any number, and `similar` has a name | false | `ask`: one question is "add to it, or make a separate one?" |
 | All other cases | | `work`: the AI does the work and does not ask. |
 
-- `others` is 0 if the user or a file already decides the point.
+- `others` is 0 if the user, the chat or a file already decides the point.
 - That the AI finds its own reading more likely does not make `others` 0.
 - `small_edit` is about the size of the work. It is not about how easy a correction is.
 - The answers are numbers and yes or no. For this reason, the check works in every language.
@@ -95,6 +104,7 @@ The user then had two tools for one job.
 - The user asks for a fact.
 - The user reports a bug that the AI can find.
 - The request is a routine step, such as commit, push, run or test.
+- The only doubt is how or when the AI does the work, such as now or in the background.
 - The user gave the exact text or value for the edit.
 - The user says that they want no questions.
 - The user answers a question or picks an option from the AI.
@@ -258,7 +268,8 @@ YouMeant puts the clear prompt together in this order:
 - Each sentence is complete and names its place, so it is clear without the question.
 - A sentence with an expert word also says in plain words what the user will see.
 - YouMeant refuses a sentence that does not contain the expert word of its answer.
-- `start` contains only things that the user said or that the AI saw in the real work.
+- `start` contains only things that the user said in the chat or that the AI saw in the real work.
+- `start` names the thing that words such as "this" point to.
 - Each sentence has 300 characters or fewer.
 
 ### Rules for the note
