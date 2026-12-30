@@ -148,7 +148,7 @@ def learned() -> dict[str, dict]:
 ANSWER_IN_CHAT = (" Then call ask_meaning again with the same questions and their answer in chat_answers. "
                   f"If it is not one of your answers, use '{NONE}' and put their own words in 'more'.")
 
-READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
+READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 
 # Codex first shows the AI only the first line, so the start rule must be there.
 mcp = MCPServer("youmeant", instructions="""Call check_request before you create or rewrite something, or give a plan or a recommendation, in any field: it finds out if you are about to guess what the user means.
@@ -236,8 +236,9 @@ def ask_user(said: str, start: str, questions: list[Question], missing: str,
     return Elicit(f'YouMeant asks. You wrote: "{said if len(said) <= 60 else said[:57] + "..."}"', form)
 
 
-# Destructive: forget_wrong removes saved words.
-@mcp.tool(title="Ask what you mean", annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True, open_world_hint=False))
+# Destructive: forget_wrong removes saved words. Not idempotent: each answered call saves a new entry.
+@mcp.tool(title="Ask what you mean", annotations=ToolAnnotations(
+    read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False))
 def ask_meaning(
         said: Annotated[str, Field(description="The user's newest request, exactly as they wrote it")],
         start: Annotated[str, Field(max_length=300, description=(
