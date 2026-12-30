@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/Divyam-2308/YouMeant/security/advisories/new
+    about: Report it privately, not as a public issue.
