@@ -1,0 +1,12 @@
+# Changes to these need the owner's approval: they decide what runs in CI and what ships to users.
+/.github/                  @Divyam-2308
+/.claude-plugin/           @Divyam-2308
+/.antigravity-plugin/      @Divyam-2308
+/plugin.json               @Divyam-2308
+/mcp.json                  @Divyam-2308
+/mcp_config.json           @Divyam-2308
+/server.py                 @Divyam-2308
+/pyproject.toml            @Divyam-2308
+/requirements.txt          @Divyam-2308
+/docs/                     @Divyam-2308
+/LICENSE                   @Divyam-2308
