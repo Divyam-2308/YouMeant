@@ -15,6 +15,8 @@ MISSING = "which mistake is worse."
 AVOID = "Avoid false positives: if the result is not clear, do not call the site outdated."
 POINTS = "Give points for each sign."
 MEANS = "The check says yes, but the true answer is no."
+ASSUMED = ("**I also assumed:** [each choice that changes the result and that the user did not say or see in the work: "
+           "3 short sentences or fewer, in their language, or 'nothing']")
 GOOD_SITE = "Calling a good site outdated (false positive)"  # exactly 45 characters
 OLD_SITE = "Missing an outdated site (false negative)"
 MISTAKE = {"question": "Which mistake is worse?", "topic": "which mistake is worse", "answers": [
@@ -84,8 +86,11 @@ async def test_one_form_gives_the_clear_prompt_and_the_note(questions, answers, 
     assert fields["answer_1"]["enum"] == [GOOD_SITE, OLD_SITE, server.NOT_SURE, server.NONE]
     answer = json.loads(result.content[0].text)
     assert (answer["status"], answer["prompt"]) == ("ready", prompt)
-    assert answer["final_message_template"] == (f"**YouMeant note**\n\n**I understood:** {prompt}\n\n**New word:** false positive. {MEANS}\n\n"
-                              f"**Next time, add:** {MISSING}\n\n**Done:** [your summary of the work]")
+    assert answer["final_message_template"] == (
+        f"**YouMeant note**\n\n**I understood:** {prompt}\n\n{ASSUMED}\n\n**New word:** false positive. {MEANS}\n\n"
+        f"**Next time, add:** {MISSING}\n\n**Done:** [your summary of the work]")
+    for part in ("exactly as it is, with your text in place of the two [brackets]", "without a form and without wrong_before"):
+        assert part in answer["instruction"]
     [saved] = server.load_entries()
     assert saved == {"date": saved["date"], "said": SAID, "words": [{"name": "false positive", "means": MEANS}]}
     assert server.my_words() == [{"word": "false positive", "means": MEANS}]
@@ -259,6 +264,13 @@ async def test_two_new_words_are_in_one_note():
 
 
 @pytest.mark.anyio
+async def test_a_note_without_a_new_word_still_has_the_assumption_line():
+    await reply(accept(GOOD_SITE), [MISTAKE])
+    note = (await reply(accept(GOOD_SITE), [MISTAKE]))["final_message_template"]
+    assert f"{AVOID}\n\n{ASSUMED}\n\n**Next time, add:**" in note
+
+
+@pytest.mark.anyio
 async def test_the_same_word_in_two_answers_is_one_new_word():
     second = {**DECIDE, "answers": [{**ANSWERS[0], "text": "Careful", "word": {"name": "False Positive", "means": MEANS}}, DECIDE["answers"][1]]}
     note = (await reply(accept(GOOD_SITE, "Careful (False Positive)"), [MISTAKE, second]))["final_message_template"]
@@ -359,7 +371,9 @@ async def test_works_over_mcp_like_a_real_ai_app(tmp_path):
     alone = shutil.copy(server.__file__, tmp_path)  # there is no folder words/ next to it
     params = StdioServerParameters(command=sys.executable, args=[str(alone)], env={"YOUMEANT_HOME": str(tmp_path)})
     async with Client(params) as ai:
-        tools = {t.name: set(t.input_schema["properties"]) for t in (await ai.list_tools()).tools}
+        listed = (await ai.list_tools()).tools
+        assert [t.name for t in listed if (t.meta or {}).get("anthropic/alwaysLoad")] == ["check_request"]
+        tools = {t.name: set(t.input_schema["properties"]) for t in listed}
         assert tools == {"check_request": {"my_result", "surprise", "others", "small_edit", "similar"}, "get_words": set(), "my_words": set(), "ask_meaning": {
             "said", "start", "questions", "missing", "chat_answers", "wrong_before"}}
         args = {"said": SAID, "start": START, "questions": [MISTAKE], "missing": MISSING}
