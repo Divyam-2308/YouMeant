@@ -154,13 +154,14 @@ READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempot
 mcp = MCPServer("youmeant", instructions="""Call check_request before you create or rewrite something, or give a plan or a recommendation, in any field: it finds out if you are about to guess what the user means.
 Before you create or rewrite something, or give a plan or a recommendation, call check_request one time, after you read the chat and look at the real work. Call it for each new request, also in the middle of a chat, also if the request is long, detailed or in another language, and also if you feel sure: a wrong guess feels sure too.
 If it returns 'ask', start youmeant. If it returns 'work', do the work and do not ask.
-Do not call it for a fact, a bug that you can find, a routine step such as commit or test, how or when to do the work, or an edit for which the user gave the exact text or value.
+Do not call it for a fact, a bug that you can find, a routine step such as commit or test, or how or when to do the work.
 Do not start it if the user wants no questions, answers your question or picks your option. Start it once for one request, and not again after the user closed the form. If the user says that the result is wrong, do the check again.
 Ask with ask_meaning and not with questions of your own. Start with get_words, and change nothing before the user answers.
 Write your final message with the final_message_template that ask_meaning returns.""")
 
 
-@mcp.tool(title="Check the request", annotations=READ_ONLY)
+# Claude Code hides a tool until the AI searches for it. In tests, the AI then skipped the check.
+@mcp.tool(title="Check the request", annotations=READ_ONLY, meta={"anthropic/alwaysLoad": True})
 def check_request(
         my_result: Annotated[str, Field(description="What the user gets if you follow your own reading. One concrete sentence.")],
         surprise: Annotated[str, Field(description=(
@@ -174,7 +175,7 @@ def check_request(
             "Ten careful people get the same words, files and whole chat, and cannot ask. How many of them make the other result from 'surprise'? A number from 0 to 10. "
             "Count honestly: that you find your reading more likely does not make it 0. It is 0 if the user, the chat or a file already names this point and decides it."))],
         small_edit: Annotated[bool, Field(description=(
-            "This is about the size of your work, not about how easy a correction is. True only if my_result is one small edit, such as one size, one name or one date. "
+            "This is about the size of your work, not about how easy a correction is. True only if the work changes one value in one place, such as one size, one name or one date. "
             "False if you write, rewrite, calculate, sort or build something, or if you give a plan or advice."))],
         similar: Annotated[str, Field(description=(
             "Only if my_result makes a new thing, such as a new tool, script, page, sheet or document: which thing do they already have that does a part of the same job, "
@@ -297,7 +298,9 @@ def ask_meaning(
         known = learned()
         words = {a.word.name.casefold(): a.word for a in chosen if a.word}
         new = [f"{w.name}. {w.means}" for key, w in words.items() if key not in known]
-        note = ["**YouMeant note**", f"**I understood:** {prompt}"]
+        # The AI fills this after the work, so choices that it made during the work are in it too.
+        note = ["**YouMeant note**", f"**I understood:** {prompt}", "**I also assumed:** [each choice that changes the result and that the user did not say or see in the work: "
+                "3 short sentences or fewer, in their language, or 'nothing']"]
         if new:
             note.append(f"**New word{'s' if len(new) > 1 else ''}:** {' · '.join(new)}")
         note.append(f"**Next time, add:** {missing.strip()}")
@@ -308,11 +311,12 @@ def ask_meaning(
     template = "\n\n".join([*note, "**Done:** [your summary of the work]"])
     return {"status": "ready", "prompt": prompt, "final_message_template": template, "instruction": (
         "The user sees the clear prompt and the new word only in your final message, so also a short final message must start with the YouMeant note. "
-        "Your final message must be final_message_template, exactly as it is, with your summary after 'Done'. "
+        "Your final message must be final_message_template, exactly as it is, with your text in place of the two [brackets]. "
         "Start the work now, without another question. Do what the prompt says and nothing more: "
         "if you see other problems, name them in your summary and do not change them. "
         + ("Do the clear part first. Then show two options for what the user is not sure about, and wait. " if unsure else "")
         + "Still ask first before you delete data, publish, send messages or spend money. "
+        "If the user corrects an assumption, change only that part, without a form and without wrong_before. "
         "If the user says that you understood it wrong, undo only the changes that you made for it, "
         "and call ask_meaning with the same said, new questions and wrong_before.")}
 

@@ -1,4 +1,4 @@
-# YouMeant: product spec, version 0.8
+# YouMeant: product spec, version 0.9
 
 ## Goal
 Many people use AI, but they do not know the expert words of the field that they work in.
@@ -31,7 +31,8 @@ YouMeant makes sure that the AI asks, uses the word and teaches it.
 - **First prompt**: the text that the user wrote.
 - **Clear prompt**: the text that YouMeant makes from the user's answers.
 - **Expert word**: a term that people in the field really use, such as "false positive".
-- **Note**: the start of the AI's final message. It shows the clear prompt and the new word.
+- **Note**: the start of the AI's final message. It shows the clear prompt, the assumptions and the new word.
+- **Assumption**: a choice by the AI that the user did not say. See "Rules for the assumption line".
 
 ## When YouMeant starts
 YouMeant starts by itself, at any point in a chat and in any field.
@@ -58,7 +59,7 @@ It does this for each new request, also in the middle of a chat and in any langu
 | `my_result` | what the user gets if the AI follows its own reading |
 | `surprise` | the most likely reason why the user would say "That is not what I meant" |
 | `others` | a number from 0 to 10. Ten careful people get the same words, files and chat. How many of them make the other result? |
-| `small_edit` | true only if the work is one small edit, such as one size, one name or one date |
+| `small_edit` | true only if the work changes one value in one place, such as one size, one name or one date |
 | `similar` | the thing that the user already has and that does a part of the same job. Empty if there is none. |
 
 The AI looks for the surprise in this order:
@@ -79,8 +80,19 @@ What the AI plans to tell the user only at the end is also a surprise.
 - `others` is 0 if the user, the chat or a file already decides the point.
 - That the AI finds its own reading more likely does not make `others` 0.
 - `small_edit` is about the size of the work. It is not about how easy a correction is.
+- `small_edit` is true only if the work changes one value in one place.
 - The answers are numbers and yes or no. For this reason, the check works in every language.
 - The tool saves nothing.
+
+### Load the check at the start
+Some AI apps hide a tool until the AI searches for it. Then the AI sees only the tool name and the server instructions.
+
+- `check_request` sets `anthropic/alwaysLoad`.
+- The AI then sees the tool and its inputs in each chat.
+- The other three tools stay hidden until the AI needs them.
+- Only an app that reads this key does this. Claude Code reads it.
+
+**Why:** in tests, the AI skipped the check for four requests, and never searched for the tool. Four other runs called it with wrong input first.
 
 ### Add to it, or make a separate one?
 Sometimes the user asks for something new, but already has something that does a similar job.
@@ -105,9 +117,11 @@ The user then had two tools for one job.
 - The user reports a bug that the AI can find.
 - The request is a routine step, such as commit, push, run or test.
 - The only doubt is how or when the AI does the work, such as now or in the background.
-- The user gave the exact text or value for the edit.
 - The user says that they want no questions.
 - The user answers a question or picks an option from the AI.
+
+An exact text, value or format in the request is not a reason to skip the check.
+It can name the format, but not the value. For a real small edit, the check returns `work`.
 
 ### Limits
 - YouMeant starts once for one request. If the user closes the form, it does not start again for that request.
@@ -158,6 +172,8 @@ The user's own AI does the thinking. YouMeant needs no API key.
 >
 > **I understood:** Build the check that decides if a business website is outdated. Use scoring: give points for each sign, and call the site outdated above a set total. Avoid false positives: if the result is not clear, do not call the site outdated.
 >
+> **I also assumed:** The app checks each site once. It does not check again later.
+>
 > **New words:** scoring. Each sign gives points, and the total decides. · false positive. The check says yes, but the true answer is no.
 >
 > **Next time, add:** how the app should decide, and which mistake is worse.
@@ -177,6 +193,8 @@ The user's own AI does the thinking. YouMeant needs no API key.
 > **YouMeant note**
 >
 > **I understood:** Change only this in the email to the customer. Make the tone warmer, so it sounds like one person who writes to another.
+>
+> **I also assumed:** The email stays in English. The price and the date stay the same.
 >
 > **New word:** tone. The feeling that the words give, such as friendly, formal or cold.
 >
@@ -273,11 +291,30 @@ YouMeant puts the clear prompt together in this order:
 - Each sentence has 300 characters or fewer.
 
 ### Rules for the note
-- YouMeant writes the note. The AI shows it without changes, at the start of its final message.
+- YouMeant writes the note. The AI shows it at the start of its final message and fills only the assumption line.
 - The note is not shown before the work. In tests, the AI skipped a note at that point in all runs.
 - "New word" shows only the words that the user picked and did not learn before.
 - If there are no new words, the note does not have that part.
 - "Next time, add" is one line. It describes the prompt and does not judge the user.
+
+### Rules for the assumption line
+The line starts with "I also assumed". It shows the choices that the AI made for the user.
+The user can correct them now and write them next time.
+
+A choice is an assumption only if:
+1. It changes what the user gets.
+2. The user did not say it, in the chat or in the form.
+3. The clear prompt does not contain it.
+4. The real work does not show it.
+
+A choice about how or when the AI works is not an assumption.
+
+- The line comes directly after "I understood". Each note has it.
+- The AI writes it after the work. It then also includes choices that it made during the work.
+- The line has three assumptions or fewer. The most important one comes first.
+- Each assumption is one short sentence in plain words, in the user's language.
+- If there is no assumption, the AI writes "nothing". It does not invent one.
+- YouMeant does not save assumptions.
 
 ### If the user does not know the answer
 
@@ -299,6 +336,11 @@ If the clear prompt asks for two options, the AI does the clear part first. It t
 3. The AI calls `ask_meaning` again with `chat_answers`. YouMeant returns the clear prompt and the note.
 
 The AI must never fill in `chat_answers` with its own guess.
+
+### If an assumption is wrong
+1. The user says the correct choice.
+2. The AI changes only that part.
+3. The AI shows no new form and does not use `wrong_before`. The saved words stay.
 
 ### If the note is wrong
 1. The user stops the AI, or says what is wrong in their own words.
@@ -322,6 +364,12 @@ The AI must never fill in `chat_answers` with its own guess.
 - `get_words` gives the user's last 20 first prompts, from all their projects, to the user's own AI.
 - YouMeant does not check that a meaning is correct. It depends on the user's AI.
 
+## Changes from version 0.8
+- The note has the assumption line. The tools, their inputs and the saved data do not change.
+- The app loads `check_request` at the start of each chat.
+- The AI also calls the check if the user gave an exact text, value or format.
+- `small_edit` is true only for one value in one place.
+
 ## Changes from version 0.7
 - The tool `check_request` is new. Its field `similar` is optional. The input fields of the other three tools and the saved data do not change.
 - If the form closes without an answer, the same questions appear in the chat. Codex with full access closes the form by itself.
@@ -331,7 +379,9 @@ The AI must never fill in `chat_answers` with its own guess.
 - A second try let the AI say that the user already knew the point, or that a correction was easy.
   The AI used both as an excuse, so the check now asks for a number and for the size of the work.
 
-## Not in version 0.8
+## Not in version 0.9
+- A list of saved assumptions
+- The assumption line on the web page and in the README picture
 - Rules for one phrase, one field, one project or one user
 - A program outside the AI that reads each prompt and starts YouMeant
 - A new version for a chat that is already open. The user starts a new chat.
@@ -359,6 +409,9 @@ They must also show that:
 11. A form that closes without an answer gives the same questions for the chat.
 12. The description of each input with a length limit says a limit that is not higher than the real one.
 13. The form, the questions in the chat and the note have the YouMeant mark.
+14. The note has the assumption line after "I understood", with and without a new word.
+15. The instruction says how to fill the line and what to do after a correction.
+16. Only `check_request` has the key `anthropic/alwaysLoad`.
 
 ### Test with a real AI
 We use two separate sets of cases.
@@ -422,12 +475,140 @@ Rules for a fair result:
 
 The real chat has private business data. Its prompts and files stay in `experiments/`, which git ignores.
 
+### Test of the assumption line with a real AI
+Status: **failed** on 2026-12-30. Do not release version 0.9 before a new test passes.
+
+| Check | Goal | Result |
+|---|---|---|
+| Claude: the final message has the line | 10 of 10 | 6 of 10. All 6 notes had it. YouMeant did not start in 4 cases. |
+| Open choice: the line names it | 5 of 6 | 3 of 6 |
+| No open choice: a wrong or useless line | 1 of 4 or fewer | 0 of 1. Only one of these cases had a note. |
+| Codex: the line is there | 3 of 3 | 1 of 3. Two final messages had no note. |
+
+The same three Codex cases with the version 0.8 server had a note in 3 of 3.
+Each number is from one run. A script played the person, and took answer a if no answer fitted.
+The cases and logs are in experiments/, which git ignores.
+
+**Second try, 2026-12-31**, after the instruction got back the words "exactly as it is". New cases.
+
+| Check | Goal | Result |
+|---|---|---|
+| Claude: the final message has the line | 10 of 10 | 5 of 10. All 5 notes had it. YouMeant did not start in 5 cases. |
+| Open choice: the line names it | 5 of 6 | 4 of 6. All 4 notes named it. |
+| No open choice: a wrong or useless line | 1 of 4 or fewer | 0 of 1. Only one of these cases had a note. |
+| Codex: the line is there | 3 of 3 | 2 of 3. In the third, YouMeant did not start. |
+
+This try also **failed** the goals. No line in a note was wrong.
+Codex left out a note in 1 of 5 runs with a clear prompt after the change. With version 0.8 it left out none of 6.
+The goals count cases where YouMeant does not start, so they also measure the start rate.
+
+A separate AI writes 10 new requests. It does not see this spec or `server.py`.
+- In 6 requests, one choice stays open after the form. The writer saves that choice.
+- In 4 requests, no choice stays open.
+
+Stop all text changes before you open the cases. Run each case one time, three chats or fewer at once.
+
+| Check | Success |
+|---|---|
+| The final message has the assumption line | 10 of 10 |
+| Open choice: the line names a choice that is in the result | 5 of 6 or more |
+| No open choice: the line names a wrong or useless choice | 1 of 4 or fewer |
+
+A wrong choice is one that the user already said. A useless choice changes nothing in the result.
+Run three of the cases also in Codex. The line must be there in all three.
+If the test fails, report it. A new try needs new cases.
+
+### Test of the start changes with a real AI
+Status: step 1 **passed** on 2027-01-01. Step 3 **failed** on 2027-01-01.
+
+1. Run the 20 known cases of the assumption test. All 20 runs must call the check with full input.
+2. Stop all text changes. A separate AI then writes 24 new cases: 12 with two results, 12 with one.
+3. Run the old and the new version on these 24 cases.
+
+| Check | Success |
+|---|---|
+| The AI calls the check | 23 of 24 or more |
+| Two results: YouMeant starts | 9 of 12 or more |
+| One result: YouMeant starts | 1 of 12 or fewer |
+| Wrong results | Report the number for each version |
+| Codex, 3 new requests that remove a few rows: `small_edit` is false | 3 of 3 |
+
+If a test fails, report it. A new try needs new cases.
+
+**Results of step 1** (Claude Sonnet, 20 known cases)
+
+| Check | Before the changes | After the changes |
+|---|---|---|
+| The AI calls the check | 16 of 20 | 20 of 20 |
+| The first call has wrong input | 4 | 0 |
+| YouMeant starts | 11 of 20 | 13 of 20 |
+| Wrong results | 4 | 4 |
+
+- All 4 wrong results after the changes had `others` 0 or 1. In each, `surprise` named the correct doubt.
+- Five first runs did not connect to YouMeant. We ran them again.
+- In one run with a start, the final message had no note.
+- These are known cases, with one run each. They are not final numbers.
+
+**Results of step 3** (Claude Sonnet, 24 unseen cases)
+
+| Check | Goal | Old version | New version |
+|---|---|---|---|
+| The AI calls the check | 23 of 24 or more | 11 of 24 | 17 of 24 |
+| Two results: YouMeant starts | 9 of 12 or more | 4 of 12 | 5 of 12 |
+| One result: YouMeant starts | 1 of 12 or fewer | 1 of 12 | 2 of 12 |
+| Results that the person wants | no goal | 21 of 24 | 20 of 24 |
+| Wrong results | no goal | 1 | 1 |
+| Results with no finished work | no goal | 2 | 3 |
+
+- A judge that did not know the version checked each result.
+- Codex: `small_edit` was false in 3 of 3.
+- The new version did not call the check in 7 cases. 5 of them only ask for an answer from a file.
+  One is a single small edit. In one, the AI did not open the file. The goal of 23 did not allow for these.
+- The set is weak for starts: in many two-result cases, a file already decides the point.
+- The one wrong result is the same in both versions. It had `others` 0 and `small_edit` true, for a change in two places.
+
+### Other ways to score the doubt
+Status: **none is better**, 2027-01-01. The rule does not change.
+
+A clean Claude Sonnet got 37 recorded checks and scored each one two times. This is a screen, not a full run.
+
+| Rule for `ask` | Wrong guess: asks (more is better) | Clear request: asks (fewer is better) |
+|---|---|---|
+| `others` 2 or more (today) | 16 of 28 | 1 of 14 |
+| `others` 1 or more | 19 of 28 | 8 of 14 |
+| 8 or fewer of 10 people make `my_result` | 19 of 28 | 5 of 14 |
+| No words of the person or a file reject the other result | 24 of 28 | 8 of 14 |
+
+Each rule that finds more wrong guesses also asks about many clear requests.
+
+### Test of the other reading with a real AI
+Status: **removed** on 2027-01-01. The product does not have this line.
+
+The idea: a `work` result tells the AI to end its answer with one line. The line names the other result from `surprise`.
+
+A separate AI wrote 24 new cases. No file decided between two results. Claude Sonnet ran each case with and without the line.
+
+| Check | Goal | Without the line | With the line |
+|---|---|---|---|
+| Two results, no question, wrong result: the answer names the wanted result | 2 of 3 or more | 1 of 2 | 1 of 1 |
+| One result: the answer names another result | 3 of 12 or fewer | 0 of 12 | 2 of 12 |
+| Right results | no goal | 20 of 24 | 20 of 24 |
+| Wrong results | no goal | 2 | 4 |
+| Results with no finished work | no goal | 2 | 0 |
+| The AI calls the check | no goal | 22 of 24 | 22 of 24 |
+| Two results: YouMeant starts | no goal | 10 of 12 | 11 of 12 |
+| One result: YouMeant starts | no goal | 3 of 12 | 4 of 12 |
+
+- The goals passed, but only one case with the line was a wrong guess without a question.
+- Some lines on clear requests were useless, such as "names and dates, not names only".
+
 ### Manual test
 1. Start a new chat in a real project. Write a prompt with two possible results.
 2. The form must open. Each answer must be completely readable.
-3. The final message must start with the note.
-4. Say that the note is wrong. The AI must undo only that change and ask again.
-5. Use YouMeant for one normal work day. Count how often it was missing, and how often it was not needed.
+3. The final message must start with the note, with the assumption line.
+4. Correct one assumption. The AI must change only that part and show no form.
+5. Say that the note is wrong. The AI must undo only that change and ask again.
+6. Use YouMeant for one normal work day. Count how often it was missing, and how often it was not needed.
    Both numbers must be 1 or fewer.
 
 ## Proof of value
