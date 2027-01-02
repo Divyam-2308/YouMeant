@@ -1,4 +1,4 @@
-# YouMeant: product spec, version 0.9
+# YouMeant: product spec, version 0.10
 
 ## Goal
 Many people use AI, but they do not know the expert words of the field that they work in.
@@ -31,7 +31,8 @@ YouMeant makes sure that the AI asks, uses the word and teaches it.
 - **First prompt**: the text that the user wrote.
 - **Clear prompt**: the text that YouMeant makes from the user's answers.
 - **Expert word**: a term that people in the field really use, such as "false positive".
-- **Note**: the start of the AI's final message. It shows the clear prompt, the assumptions and the new word.
+- **Note**: the start of the AI's final message. It shows the request, the clear prompt, the assumptions and the new word.
+- **Box**: a Markdown code block. Most AI apps show a copy button on it.
 - **Assumption**: a choice by the AI that the user did not say. See "Rules for the assumption line".
 
 ## When YouMeant starts
@@ -170,7 +171,15 @@ The user's own AI does the thinking. YouMeant needs no API key.
 
 > **YouMeant note**
 >
-> **I understood:** Build the check that decides if a business website is outdated. Use scoring: give points for each sign, and call the site outdated above a set total. Avoid false positives: if the result is not clear, do not call the site outdated.
+> **You wrote:** The app should check if a business website is outdated.
+>
+> **I understood:**
+>
+> ```text
+> Build the check that decides if a business website is outdated.
+> Use scoring: give points for each sign, and call the site outdated above a set total.
+> Avoid false positives: if the result is not clear, do not call the site outdated.
+> ```
 >
 > **I also assumed:** The app checks each site once. It does not check again later.
 >
@@ -192,7 +201,14 @@ The user's own AI does the thinking. YouMeant needs no API key.
 
 > **YouMeant note**
 >
-> **I understood:** Change only this in the email to the customer. Make the tone warmer, so it sounds like one person who writes to another.
+> **You wrote:** This email sounds weird, fix it.
+>
+> **I understood:**
+>
+> ```text
+> Change only this in the email to the customer.
+> Make the tone warmer, so it sounds like one person who writes to another.
+> ```
 >
 > **I also assumed:** The email stays in English. The price and the date stay the same.
 >
@@ -292,10 +308,17 @@ YouMeant puts the clear prompt together in this order:
 
 ### Rules for the note
 - YouMeant writes the note. The AI shows it at the start of its final message and fills only the assumption line.
+- When the note is ready, `ask_meaning` returns two text blocks. The first has the status, the instruction and the clear prompt.
+  The second is the note template as plain text. Codex often left out a note that was inside the first block.
 - The note is not shown before the work. In tests, the AI skipped a note at that point in all runs.
 - "New word" shows only the words that the user picked and did not learn before.
 - If there are no new words, the note does not have that part.
 - "Next time, add" is one line. It describes the prompt and does not judge the user.
+- "You wrote" comes directly after "YouMeant note". It shows the newest request on one line.
+- A request of more than 200 characters shows its first 197 characters and "...".
+- The box comes directly after "I understood". It contains the full clear prompt and nothing else.
+- Each part starts on a new line: the first sentence, each answer, each "I am not sure" line and the user's own words.
+- The box has the type `text` and uses three backticks. If the clear prompt has three or more in a row, the box uses one more.
 
 ### Rules for the assumption line
 The line starts with "I also assumed". It shows the choices that the AI made for the user.
@@ -364,6 +387,9 @@ The AI must never fill in `chat_answers` with its own guess.
 - `get_words` gives the user's last 20 first prompts, from all their projects, to the user's own AI.
 - YouMeant does not check that a meaning is correct. It depends on the user's AI.
 
+## Changes from version 0.9
+- The note shows the request, and the clear prompt is in a box. The tools, their inputs and the saved data do not change.
+
 ## Changes from version 0.8
 - The note has the assumption line. The tools, their inputs and the saved data do not change.
 - The app loads `check_request` at the start of each chat.
@@ -379,7 +405,9 @@ The AI must never fill in `chat_answers` with its own guess.
 - A second try let the AI say that the user already knew the point, or that a correction was easy.
   The AI used both as an excuse, so the check now asks for a number and for the size of the work.
 
-## Not in version 0.9
+## Not in version 0.10
+- A copy button that YouMeant makes itself
+- A list of earlier clear prompts
 - A list of saved assumptions
 - The assumption line on the web page and in the README picture
 - Rules for one phrase, one field, one project or one user
@@ -412,6 +440,9 @@ They must also show that:
 14. The note has the assumption line after "I understood", with and without a new word.
 15. The instruction says how to fill the line and what to do after a correction.
 16. Only `check_request` has the key `anthropic/alwaysLoad`.
+17. "You wrote" is before "I understood". A request of more than 200 characters is cut.
+18. The box has each part on its own line, also when the clear prompt has backticks.
+19. A ready note comes in its own text block, not inside the JSON.
 
 ### Test with a real AI
 We use two separate sets of cases.
@@ -602,10 +633,60 @@ A separate AI wrote 24 new cases. No file decided between two results. Claude So
 - The goals passed, but only one case with the line was a wrong guess without a question.
 - Some lines on clear requests were useless, such as "names and dates, not names only".
 
+### Test of the copy box with a real AI
+Status: **failed** on 2027-01-01, in Codex only.
+
+| Check | Goal | Result |
+|---|---|---|
+| Claude, new version: the note has the box with unchanged text | 6 of 6 | 6 of 6 |
+| Codex, new version: the same | 5 of 6 or more | 4 of 6. In two runs, Codex left out the whole note. |
+| Codex: runs with a note | new not fewer than old | old 5, new 4 |
+
+- Each note that the AI showed had the box with unchanged text.
+- We replaced two of the first cases, because YouMeant did not ask in Claude.
+- Each number is from one run. The cases and logs are in experiments/box-test, which git ignores.
+
+**Fix for Codex, 2027-01-01.** We tried the fixes on the three cases that lost a note, three runs each.
+
+| Version | Runs with a note |
+|---|---|
+| Before the fix | 5 of 8 |
+| A clearer instruction | 7 of 9 |
+| The same, with a key name that says where the note goes | 7 of 9 |
+| The same instruction, with the note in its own text block (used) | 9 of 9 |
+
+**Second try, 2027-01-01**, with the fix. New cases.
+
+| Check | Goal | Result |
+|---|---|---|
+| Claude, new version: the note has the box with unchanged text | 6 of 6 | 6 of 6 |
+| Codex, new version: the same | 5 of 6 or more | 6 of 6 |
+| Codex: runs with a note | new not fewer than old | old 5, new 6 |
+
+This try **passed**.
+- A case counts when the three runs in this table returned a note. Claude with the old version is in no goal.
+- All new-version runs with a note passed: 8 of 8 in Claude and 7 of 7 in Codex.
+- In one other Codex run, the form closed and Codex did the work without waiting for the answers.
+- The cases and logs are in experiments/box-test2, which git ignores.
+
+The risk is that the AI drops the note or changes the box.
+A separate AI writes 6 new requests with two possible results each. It does not see this spec or `server.py`.
+Stop all text changes before you open them. Run each request in Claude and in Codex, with the old and the new version.
+A run counts only if `ask_meaning` returns the note. Replace a case that does not get this far.
+
+| Check | Success |
+|---|---|
+| Claude, new version: the final message has the box with unchanged text | 6 of 6 |
+| Codex, new version: the same | 5 of 6 or more |
+| Codex: runs with a note | new version not fewer than old version |
+
+If the test fails, report it. A new try needs new cases.
+
 ### Manual test
 1. Start a new chat in a real project. Write a prompt with two possible results.
 2. The form must open. Each answer must be completely readable.
-3. The final message must start with the note, with the assumption line.
+3. The final message must start with the note, with the box and the assumption line.
+   Press the copy button and paste. It must be the full clear prompt. Each line must be easy to read.
 4. Correct one assumption. The AI must change only that part and show no form.
 5. Say that the note is wrong. The AI must undo only that change and ask again.
 6. Use YouMeant for one normal work day. Count how often it was missing, and how often it was not needed.
