@@ -62,10 +62,19 @@ async def ask(answer=None, questions=(MISTAKE, DECIDE), mode="auto", **changes):
     return result, seen
 
 
+def body(result):
+    """The JSON of the result. The note comes in its own text block."""
+    data = json.loads(result.content[0].text)
+    if len(result.content) > 1:
+        assert "final_message_template" not in data and result.content[1].text.startswith("**YouMeant note**")
+        data["final_message_template"] = result.content[1].text
+    return data
+
+
 async def reply(*args, **kwargs):
     result, _ = await ask(*args, **kwargs)
     assert not result.is_error, result.content[0].text
-    return json.loads(result.content[0].text)
+    return body(result)
 
 
 def accept(*answers, more=""):
@@ -84,10 +93,13 @@ async def test_one_form_gives_the_clear_prompt_and_the_note(questions, answers, 
     assert SAID in form.message
     assert [fields[f"answer_{n}"]["title"] for n in range(1, len(questions) + 1)] == [q["question"] for q in questions]
     assert fields["answer_1"]["enum"] == [GOOD_SITE, OLD_SITE, server.NOT_SURE, server.NONE]
-    answer = json.loads(result.content[0].text)
+    answer = body(result)
     assert (answer["status"], answer["prompt"]) == ("ready", prompt)
+    assert len(result.content) == 2
+    box = "\n".join(["```text", START, AVOID, *([POINTS] if len(questions) == 2 else []), "```"])
     assert answer["final_message_template"] == (
-        f"**YouMeant note**\n\n**I understood:** {prompt}\n\n{ASSUMED}\n\n**New word:** false positive. {MEANS}\n\n"
+        f"**YouMeant note**\n\n**You wrote:** {SAID}\n\n**I understood:**\n\n{box}\n\n{ASSUMED}\n\n"
+        f"**New word:** false positive. {MEANS}\n\n"
         f"**Next time, add:** {MISSING}\n\n**Done:** [your summary of the work]")
     for part in ("exactly as it is, with your text in place of the two [brackets]", "without a form and without wrong_before"):
         assert part in answer["instruction"]
@@ -169,7 +181,7 @@ async def test_long_first_prompt_is_short_in_the_form_and_complete_in_the_saved_
 async def test_start_instruction_keeps_the_user_safe():
     text = (await reply(accept(GOOD_SITE, "Points for many signs")))["instruction"]
     assert "ask first before you delete data, publish, send messages or spend money" in text
-    assert "Your final message must be final_message_template" in text  # without this, Codex left the note out
+    assert "Your final message must be the next text block" in text  # without this, Codex left the note out
     assert "undo only the changes that you made for it" in text and "two options" not in text
 
 
@@ -267,7 +279,22 @@ async def test_two_new_words_are_in_one_note():
 async def test_a_note_without_a_new_word_still_has_the_assumption_line():
     await reply(accept(GOOD_SITE), [MISTAKE])
     note = (await reply(accept(GOOD_SITE), [MISTAKE]))["final_message_template"]
-    assert f"{AVOID}\n\n{ASSUMED}\n\n**Next time, add:**" in note
+    assert f"{AVOID}\n```\n\n{ASSUMED}\n\n**Next time, add:**" in note
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("length, shown", [(200, "x" * 200), (201, "x" * 197 + "...")])
+async def test_a_long_request_is_cut_in_the_note(length, shown):
+    note = (await reply(accept(GOOD_SITE), [MISTAKE], said="x" * length))["final_message_template"]
+    assert f"**You wrote:** {shown}\n\n" in note
+
+
+@pytest.mark.anyio
+async def test_backticks_in_the_prompt_do_not_close_the_box():
+    answer = await reply(accept(GOOD_SITE, more="keep ``` as it is"), [MISTAKE])
+    more = "I also want to say: keep ``` as it is"
+    assert f"````text\n{START}\n{AVOID}\n{more}\n````\n\n" in answer["final_message_template"]
+    assert answer["prompt"] == f"{START} {AVOID} {more}"
 
 
 @pytest.mark.anyio
@@ -286,7 +313,7 @@ async def test_chat_answers_give_the_same_result_as_the_form(with_form):
     assert asked["questions"].startswith(f"**YouMeant asks:**\n1. {MISTAKE['question']}\n   a) {GOOD_SITE}\n") and asked["questions"].endswith(f"   d) {server.NONE}")
     result, seen = await ask(accept(OLD_SITE, "One clear sign") if with_form else None,
                              chat_answers={"picked": [GOOD_SITE, server.NOT_SURE], "more": "big shops"})
-    assert json.loads(result.content[0].text) == form and seen == []  # no second question
+    assert body(result) == form and seen == []  # no second question
 
 
 @pytest.mark.anyio

@@ -109,7 +109,7 @@ def test_example_is_what_youmeant_really_does(pick, tmp_path, monkeypatch):
             "questions": [server.Question(question=question, topic="where the reminders belong", answers=answers)], "missing": parts[pick][2]}
     chat = server.ChatAnswers(picked=[labels[pick]])
     assert server.ask_user(**call, chat_answers=chat, ctx=None) is None  # an example that YouMeant refuses raises here
-    ready = server.ask_meaning(**call, answer=None, chat_answers=chat)
+    ready = json.loads(server.ask_meaning(**call, answer=None, chat_answers=chat).content[0].text)
     assert ready["status"] == "ready"
     assert ready["prompt"] == text(parts[pick][0])
     assert demo.count('class="asks">YouMeant asks<') == 1 and demo.count('class="asks">YouMeant note<') == 2

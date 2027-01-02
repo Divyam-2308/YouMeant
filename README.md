@@ -12,7 +12,7 @@ YouMeant is a small [MCP](https://modelcontextprotocol.io) server that fixes the
 1. You write a vague prompt. YouMeant starts by itself.
 2. Your AI looks at the real work first, then asks one or two questions in a form. You click the answers.
 3. YouMeant builds a clear prompt from your answers, and your AI starts the work.
-4. The final message shows what the AI understood and assumed, the new word, and what to add next time.
+4. The final message shows what you wrote, a clear prompt that you can copy, what the AI assumed, the new word, and what to add next time.
 
 - **It stays quiet** for clear requests, bugs, questions and routine steps.
 - **Wrong note?** Say so in your own words. The AI undoes that change and asks once more.
@@ -43,7 +43,7 @@ A test with five people is planned but not done.
 - **"I am not sure" is a real answer.** The AI then shows two options and waits. It does not guess.
 - **No form? It still works.** If the AI app cannot show a form, or closes it by itself, the same questions appear in the chat.
 
-[SPEC.md](SPEC.md) has the full product spec. The server is one file, [server.py](server.py), with 93 automatic tests in [test_server.py](test_server.py).
+[SPEC.md](SPEC.md) has the full product spec. The server is one file, [server.py](server.py), with 96 automatic tests in [test_server.py](test_server.py).
 
 ## Try it
 

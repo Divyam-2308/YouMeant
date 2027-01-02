@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from mcp.server import MCPServer
 from mcp.server.mcpserver import AcceptedElicitation, Context, Elicit, ElicitationResult, Resolve
 from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field, create_model
 
 TASTE = Path(os.environ.get("YOUMEANT_HOME", Path.home() / ".youmeant")) / "taste.json"
@@ -238,7 +238,7 @@ def ask_user(said: str, start: str, questions: list[Question], missing: str,
 
 
 # Destructive: forget_wrong removes saved words. Not idempotent: each answered call saves a new entry.
-@mcp.tool(title="Ask what you mean", annotations=ToolAnnotations(
+@mcp.tool(title="Ask what you mean", structured_output=False, annotations=ToolAnnotations(
     read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False))
 def ask_meaning(
         said: Annotated[str, Field(description="The user's newest request, exactly as they wrote it")],
@@ -289,17 +289,24 @@ def ask_meaning(
 
         chosen = [a for q, p in zip(questions, picked) for a in q.answers if a.label == p]
         unsure = [q.topic for q, p in zip(questions, picked) if p == NOT_SURE]
-        prompt = " ".join([
+        parts = [
             start.strip(),
             *(a.sentence.strip() for a in chosen),
             *(f"I am not sure about {topic}. Give me two options before you change it." for topic in unsure),
-            *([f"I also want to say: {more}"] if more else [])])
+            *([f"I also want to say: {more}"] if more else [])]
+        prompt = " ".join(parts)
 
         known = learned()
         words = {a.word.name.casefold(): a.word for a in chosen if a.word}
         new = [f"{w.name}. {w.means}" for key, w in words.items() if key not in known]
         # The AI fills this after the work, so choices that it made during the work are in it too.
-        note = ["**YouMeant note**", f"**I understood:** {prompt}", "**I also assumed:** [each choice that changes the result and that the user did not say or see in the work: "
+        wrote = " ".join(said.split())
+        if len(wrote) > 200:
+            wrote = wrote[:197] + "..."
+        # A code block gets a copy button in most AI apps. The fence is longer than any backticks in the prompt.
+        fence = "`" * max(3, 1 + max(map(len, re.findall("`+", prompt)), default=0))
+        box = "\n".join([f"{fence}text", *parts, fence])
+        note = ["**YouMeant note**", f"**You wrote:** {wrote}", f"**I understood:**\n\n{box}", "**I also assumed:** [each choice that changes the result and that the user did not say or see in the work: "
                 "3 short sentences or fewer, in their language, or 'nothing']"]
         if new:
             note.append(f"**New word{'s' if len(new) > 1 else ''}:** {' · '.join(new)}")
@@ -309,16 +316,19 @@ def ask_meaning(
         save_entries([*load_entries(), {"date": date.today().isoformat(), "said": said, "words": [w.model_dump() for w in words.values()]}])
     # A template for the final message is the only form that AIs follow. They skip a note that they must write before the work.
     template = "\n\n".join([*note, "**Done:** [your summary of the work]"])
-    return {"status": "ready", "prompt": prompt, "final_message_template": template, "instruction": (
-        "The user sees the clear prompt and the new word only in your final message, so also a short final message must start with the YouMeant note. "
-        "Your final message must be final_message_template, exactly as it is, with your text in place of the two [brackets]. "
+    # Codex often leaves out a note that is escaped inside JSON, so the note has its own text block.
+    result = {"status": "ready", "instruction": (
+        "The user cannot see this result. The YouMeant note is a part of the answer that they asked for, and they need to read it. "
+        "So copy it to the top of your final message, also after long work and also if that message is short. "
+        "Your final message must be the next text block, exactly as it is, with your text in place of the two [brackets]. "
         "Start the work now, without another question. Do what the prompt says and nothing more: "
         "if you see other problems, name them in your summary and do not change them. "
         + ("Do the clear part first. Then show two options for what the user is not sure about, and wait. " if unsure else "")
         + "Still ask first before you delete data, publish, send messages or spend money. "
         "If the user corrects an assumption, change only that part, without a form and without wrong_before. "
         "If the user says that you understood it wrong, undo only the changes that you made for it, "
-        "and call ask_meaning with the same said, new questions and wrong_before.")}
+        "and call ask_meaning with the same said, new questions and wrong_before."), "prompt": prompt}
+    return CallToolResult(content=[TextContent(type="text", text=json.dumps(result)), TextContent(type="text", text=template)])
 
 
 @mcp.tool(title="List my words", annotations=READ_ONLY)
